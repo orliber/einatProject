@@ -2501,6 +2501,12 @@ pub fn find_score_mentions(text: &str) -> Vec<ScoreMention> {
         let Some(sentence) = text.get(from..to) else {
             continue;
         };
+        // A sentence with no number holds no score: its names are not looked for (most of a
+        // report's sentences; this keeps opening a long case fast).
+        let numbers = score_number_spans(sentence);
+        if numbers.is_empty() {
+            continue;
+        }
         let words = word_spans(sentence);
         // Every mention in the sentence: (where it ends, instrument, measure).
         let mut named_here: Vec<(usize, usize, &Instrument, &Measure)> = Vec::new();
@@ -2535,7 +2541,7 @@ pub fn find_score_mentions(text: &str) -> Vec<ScoreMention> {
             .filter(|(_, inside)| !inside)
             .map(|(n, _)| n)
             .collect();
-        for (ns, ne, v) in score_number_spans(sentence) {
+        for (ns, ne, v) in numbers {
             // An abbreviation that is also how a score is marked ("SS 7", "T 63"), right
             // before the number: a Hebrew name before it names the measure ("בקוביות SS 7").
             let marker = |s: usize, e: usize, m: &Measure| {
