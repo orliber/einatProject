@@ -1047,12 +1047,26 @@ pub fn sheet_table(sheet: &ScoreSheet) -> Result<(String, Vec<ScoreRow>, String)
             range: range_of(measure, sheet, e.value),
         })
         .collect();
-    let title = if sheet.module.trim().is_empty() {
+    let mut title = if sheet.module.trim().is_empty() {
         inst.name.clone()
     } else {
         format!("{} · מודול {}", inst.name, sheet.module.trim())
     };
-    Ok((title, rows, inst.scale_note_he.clone()))
+    // D-224: who filled the questionnaire in, so the parents' table and the setting's are
+    // never two tables with the same title (the walkthrough of 2026-12-08); and what its
+    // validity scales said, under the table, as on the sheet.
+    if let Some(rater) = sheet.rater.filter(|_| inst.raters) {
+        title.push_str(&format!(" – דיווח {}", rater.label()));
+    }
+    let mut note = inst.scale_note_he.clone();
+    if let Some(validity) = sheet.validity.filter(|_| inst.validity_scales) {
+        note.push(' ');
+        note.push_str(match validity {
+            Validity::Valid => VALIDITY_OK,
+            Validity::Doubtful => VALIDITY_DOUBTFUL,
+        });
+    }
+    Ok((title, rows, note))
 }
 
 /// A bar profile for the report (EX-2): one bar per score on a fixed axis.
@@ -1512,7 +1526,7 @@ struct Known {
 /// Short names ("מידע", "הבנה", "שפה") are ordinary words too, so only their abbreviation counts.
 fn mentions(sentence: &str, measure: &Measure) -> bool {
     let words = sentence_words(sentence);
-    if measure.abbr.chars().count() >= 2 && words.iter().any(|w| *w == measure.abbr) {
+    if abbr_named(sentence, &measure.abbr) {
         return true;
     }
     std::iter::once(measure.name_he.as_str())
@@ -1524,10 +1538,36 @@ fn mentions(sentence: &str, measure: &Measure) -> bool {
 /// to check a sentence, only to know that a number in it is that measure's own score.
 fn mentioned_at_all(sentence: &str, measure: &Measure) -> bool {
     let words = sentence_words(sentence);
-    (measure.abbr.chars().count() >= 2 && words.iter().any(|w| *w == measure.abbr))
+    abbr_named(sentence, &measure.abbr)
         || std::iter::once(measure.name_he.as_str())
             .chain(measure.aliases.iter().map(String::as_str))
             .any(|name| named_at(&words, name).next().is_some())
+}
+
+/// Whether a sentence names a measure by its abbreviation, as a word of its own: a word that
+/// is part of an instrument's name is not a measure ("EC" in "Conners EC" is not BRIEF-P's
+/// emotional control; the walkthrough of 2026-12-08).
+fn abbr_named(sentence: &str, abbr: &str) -> bool {
+    if abbr.chars().count() < 2 {
+        return false;
+    }
+    static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        let mut n: Vec<String> = instruments()
+            .into_iter()
+            .map(|i| i.name)
+            .filter(|n| n.split_whitespace().count() >= 2)
+            .collect();
+        n.sort_by_key(|n| std::cmp::Reverse(n.chars().count()));
+        n
+    });
+    let mut plain = sentence.to_owned();
+    for name in names {
+        if plain.contains(name.as_str()) {
+            plain = plain.replace(name.as_str(), " ");
+        }
+    }
+    sentence_words(&plain).contains(&abbr)
 }
 
 fn sentence_words(sentence: &str) -> Vec<&str> {
@@ -4181,6 +4221,32 @@ mod tests {
         };
         let (title, rows, _) = sheet_table(&ados).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(title, "ADOS-2 · מודול 2");
+        // A questionnaire's table says who filled it in, and what its validity scales said.
+        let brief = ScoreSheet {
+            instrument: "brief_p".into(),
+            module: String::new(),
+            cutoff: None,
+            entries: vec![ScoreEntry {
+                measure: "shift".into(),
+                value: 70.0,
+                note: String::new(),
+            }],
+            notes: String::new(),
+            basis: None,
+            rater: Some(Rater::Teacher),
+            validity: Some(Validity::Doubtful),
+        };
+        let (title, _, note) = sheet_table(&brief).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(title, "BRIEF-P – דיווח הצוות החינוכי");
+        assert!(note.ends_with(VALIDITY_DOUBTFUL), "{note}");
+        let parents = ScoreSheet {
+            rater: Some(Rater::Parent),
+            validity: None,
+            ..brief
+        };
+        let (title, _, note) = sheet_table(&parents).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(title, "BRIEF-P – דיווח ההורים");
+        assert!(!note.contains("מדדי התקפות"), "{note}");
         assert_eq!(
             (rows[0].percentile.as_str(), rows[0].range.as_str()),
             ("—", "בנקודת החתך או מעליה (8)")
