@@ -3,6 +3,7 @@
 //! Pure data and rules: no I/O, no crypto. Every type that crosses the IPC boundary
 //! derives [`ts_rs::TS`] so the UI gets the same shapes.
 
+pub mod ados;
 pub mod clinic;
 pub mod compare;
 pub mod consistency;
@@ -12,15 +13,21 @@ pub mod identity;
 pub mod patterns;
 pub mod polish;
 pub mod prior;
+pub mod raters;
 pub mod records;
 pub mod relative;
 pub mod report;
 pub mod routing;
 pub mod scores;
+pub mod summary;
 
+pub use ados::{ados_items, ados_paragraphs, AdosChoice, AdosItem, AdosOption};
 pub use compare::{compare, comparison_text, ComparisonRow};
 pub use consistency::{check_age, check_gender, check_grade, check_recommendations};
-pub use dsm::{check_dsm_severity, level_words, severity_request, DsmSeverity};
+pub use dsm::{
+    check_dsm_outcome, check_dsm_severity, dsm_request, level_words, severity_request, DsmOutcome,
+    DsmSeverity,
+};
 pub use identity::{
     assign_tag, FoundName, Identity, IdentityInput, IdentitySource, Role, PRACTITIONER_TAG,
 };
@@ -30,6 +37,7 @@ pub use prior::{
     date_text, document_date, may_feed, only_prior, record_order, DocDate, MaterialSummary,
     PriorRecord, Setting, PRIOR_SECTION,
 };
+pub use raters::{comparison as rater_comparison, counterpart as rater_counterpart};
 pub use records::{
     Age, Author, CaseInput, CaseMeta, CaseSummary, ChatMessage, ChatRole, Consent, DraftParagraph,
     DraftStatus, Folder, GrammaticalGender, InputKind, MaskEntry, NextSection, Transmission,
@@ -44,12 +52,13 @@ pub use report::{
 pub use routing::{passage_ranges, passages, Feed, Routing, SectionPassages, Suggestion};
 pub use scores::{
     check_scores, check_scores_tagged, find_score_mentions, find_tagged_scores, format_sheet,
-    format_sheet_with, instruments, interpretation_cases, is_score_tag, key_scores,
-    parse_score_tag, score_tag, sheet_bands, sheet_cases, sheet_habits, sheet_profiles,
-    sheet_table, Instrument, ParentBand, ParentGroup, Relative, ScoreCases, ScoreEntry,
+    format_sheet_beside, format_sheet_with, instruments, interpretation_cases, is_score_tag,
+    key_scores, parse_score_tag, score_tag, sheet_bands, sheet_cases, sheet_habits, sheet_profiles,
+    sheet_table, Instrument, ParentBand, ParentGroup, Rater, Relative, ScoreCases, ScoreEntry,
     ScoreMention, ScoreNoteKind, ScoreProfile, ScoreRow, ScoreSheet, SheetHabits, TaggedScore,
-    GENERAL_CASE,
+    Validity, GENERAL_CASE, VALIDITY_DOUBTFUL, VALIDITY_OK,
 };
+pub use summary::{body_scores, check_summary_scores, check_summary_scores_with};
 
 #[derive(Debug, thiserror::Error)]
 pub enum DomainError {

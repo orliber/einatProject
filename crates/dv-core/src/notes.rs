@@ -46,6 +46,10 @@ pub enum NoteKind {
     RecommendationBasis,
     /// A DSM level that is not the one she set.
     DsmSeverity,
+    /// The DSM section says the opposite of the outcome she set (D-221).
+    DsmOutcome,
+    /// A number in the summary that is not the body's (D-219).
+    SummaryNumber,
     /// One thing called by two names.
     Term,
     /// An interpretation of hers written for another result.

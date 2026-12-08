@@ -145,6 +145,8 @@ fn export_needs_approved_paragraphs_and_restores_names() {
         }],
         notes: String::new(),
         basis: None,
+        rater: None,
+        validity: None,
     };
     core.save_scores(&case, None, &sheet).unwrap();
     assert_eq!(core.check_export(&case).unwrap().score_tables, 1);

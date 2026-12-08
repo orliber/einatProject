@@ -51,7 +51,14 @@ import type { SystemCheckResult } from "../ipc/generated/SystemCheckResult";
 import { daysAgo, kindLabel } from "../i18n/he";
 import institute from "../../../../templates/institute-v1.json";
 import structure from "../../../../templates/report_structure.json";
+import adosItems from "./adosItems.json";
+import type { AdosChoice } from "../ipc/generated/AdosChoice";
+import type { AdosItem } from "../ipc/generated/AdosItem";
+import type { DsmOutcome } from "../ipc/generated/DsmOutcome";
 import { readDocx } from "./docx";
+
+/** The ADOS-2 items of the core (D-222), in the masculine wording; checked by a Rust test. */
+const ADOS_ITEMS = adosItems as AdosItem[];
 import { filter, restore, type Person } from "./filter";
 import { FakeStyle } from "./fakeStyle";
 import { FakeClinic } from "./fakeClinic";
@@ -1253,6 +1260,36 @@ export class FakeCore {
         c.meta = { ...c.meta, dsm_severity: { social, restricted } };
         if (social === null && restricted === null) delete c.meta.dsm_severity;
         return null;
+      }
+      case "set_dsm_outcome": {
+        const c = this.find(a.caseId);
+        const outcome = (a.outcome ?? null) as DsmOutcome | null;
+        if (outcome !== null && !["met", "not_met", "suspected"].includes(outcome)) fail("refused", "ההכרעה לא מוכרת.");
+        c.meta = { ...c.meta };
+        if (outcome === null) delete c.meta.dsm_outcome;
+        else c.meta.dsm_outcome = outcome;
+        return null;
+      }
+      case "ados_items":
+        this.find(a.caseId);
+        return ADOS_ITEMS;
+      case "add_ados_paragraphs": {
+        // Joined as the core joins them (the preview words every child in the masculine).
+        const c = this.find(a.caseId);
+        const choices = a.choices as AdosChoice[];
+        if (choices.length === 0) fail("refused", "לא נבחר אף פריט.");
+        let added = 0;
+        for (const title of [...new Set(ADOS_ITEMS.map((i) => i.area_title))]) {
+          const sentences = ADOS_ITEMS.filter((i) => i.area_title === title).flatMap((i) => {
+            const picked = choices.find((x) => x.item === i.key);
+            const option = i.options.find((o) => o.key === picked?.option);
+            return option ? [option.text] : [];
+          });
+          if (sentences.length === 0) continue;
+          c.drafts.push({ id: newId("d"), section: "communication", text: `${title}\n${sentences.join(" ")} כך לדוגמא, [חסר: דוגמה מהחדר].`, status: "approved" as const, byAi: false, sources: [] });
+          added += 1;
+        }
+        return added;
       }
       case "set_practitioner":
         this.practitioner = a.names as string[];

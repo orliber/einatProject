@@ -73,7 +73,53 @@ pub struct Instrument {
     pub min_age_months: u32,
     pub max_age_months: u32,
     pub measures: Vec<Measure>,
+    /// A questionnaire that parents or the staff of the educational setting fill in: the sheet
+    /// says who did, and two sheets of the two are compared (D-224).
+    #[serde(default)]
+    pub raters: bool,
+    /// The publisher's scoring gives validity scales for it: the sheet records whether they
+    /// are within range, as she read them on the scoring sheet (D-224).
+    #[serde(default)]
+    pub validity_scales: bool,
 }
+
+/// Who filled a questionnaire in (D-224).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum Rater {
+    Parent,
+    Teacher,
+}
+
+impl Rater {
+    /// As the sheet and the report name them.
+    pub fn label(self) -> &'static str {
+        match self {
+            Rater::Parent => "ההורים",
+            Rater::Teacher => "הצוות החינוכי",
+        }
+    }
+}
+
+/// What the publisher's validity scales say about a questionnaire, as she read them on the
+/// scoring sheet. The app never works them out: their rules are the publisher's (D-224).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum Validity {
+    Valid,
+    Doubtful,
+}
+
+/// The fixed lines a sheet carries about its validity scales.
+pub const VALIDITY_OK: &str = "מדדי התקפות של הדיווח נמצאים בטווח המקובל.";
+pub const VALIDITY_DOUBTFUL: &str = "מדדי התקפות של הדיווח חורגים מהטווח המקובל. את הממצאים מהדיווח יש לתאר בזהירות, לציין זאת בדוח, ולא לבסס עליהם לבדם מסקנה.";
+
+/// Questionnaires with a parents' form and a form for the educational setting.
+const RATED: &[&str] = &["asrs", "brief_p", "conners_ec", "srs_2", "abas_2", "abas_3"];
+/// Questionnaires whose scoring gives validity scales.
+const WITH_VALIDITY: &[&str] = &["brief_p", "conners_ec"];
 
 fn band(min: f64, max: f64, label: &str, level: u8) -> Band {
     Band {
@@ -219,6 +265,32 @@ fn srs_bands() -> Vec<Band> {
     ]
 }
 
+/// ABAS-II descriptive classifications for the GAC and the three domains (mean 100, SD 15):
+/// 70 and below, 71–79, 80–89, 90–109, 110–119, 120–129, 130 and up (D-220, pending her
+/// approval). Unlike the Wechsler table, 70 is in the lowest range and 71–79 is "גבולי".
+fn abas2_bands() -> Vec<Band> {
+    vec![
+        band(130.0, 160.0, "גבוה מאוד", 0),
+        band(120.0, 129.0, "גבוה", 0),
+        band(110.0, 119.0, "מעל הממוצע", 0),
+        band(90.0, 109.0, "ממוצע", 0),
+        band(80.0, 89.0, "מתחת לממוצע", 1),
+        band(71.0, 79.0, "גבולי", 2),
+        band(40.0, 70.0, "נמוך מאוד", 3),
+    ]
+}
+
+/// Conners Early Childhood T-scores (mean 50, SD 10): 60–64 high average, 65–69 elevated,
+/// 70 and up very elevated (D-220, pending her approval).
+fn conners_bands() -> Vec<Band> {
+    vec![
+        band(20.0, 59.0, "בטווח התקין", 0),
+        band(60.0, 64.0, "ממוצע גבוה", 1),
+        band(65.0, 69.0, "מוגבר", 2),
+        band(70.0, 100.0, "מוגבר מאוד", 3),
+    ]
+}
+
 /// A measure with other names it goes by in reports.
 fn with_aliases(mut x: Measure, aliases: &[&str]) -> Measure {
     x.aliases = aliases.iter().map(|a| (*a).to_owned()).collect();
@@ -277,6 +349,15 @@ pub(crate) fn table() -> &'static [Instrument] {
 }
 
 fn build_table() -> Vec<Instrument> {
+    let mut table = plain_table();
+    for inst in &mut table {
+        inst.raters = RATED.contains(&inst.key.as_str());
+        inst.validity_scales = WITH_VALIDITY.contains(&inst.key.as_str());
+    }
+    table
+}
+
+fn plain_table() -> Vec<Instrument> {
     use ScoreScale::{Cars, Comparison, RawCutoff, Scaled, Standard, TAbility, TConcern, VScale};
     let mut cbcl: Vec<Measure> = [
         ("emotionally_reactive", "תגובתיות רגשית"),
@@ -305,6 +386,34 @@ fn build_table() -> Vec<Instrument> {
         x.bands = cbcl_broad_bands();
         cbcl.push(x);
     }
+    // The school-age form (6–18): its own eight syndrome scales, the same thresholds (D-220).
+    let mut cbcl_school: Vec<Measure> = [
+        ("anxious_depressed", "חרדה/דיכאון"),
+        ("withdrawn_depressed", "הסתגרות/דיכאון"),
+        ("somatic", "תלונות סומטיות"),
+        ("social_problems", "בעיות חברתיות"),
+        ("thought_problems", "בעיות חשיבה"),
+        ("attention", "בעיות קשב"),
+        ("rule_breaking", "התנהגות מפרת כללים"),
+        ("aggressive", "התנהגות תוקפנית"),
+    ]
+    .iter()
+    .map(|(k, n)| {
+        let mut x = m(k, n, "", "סולמות תסמונת", TConcern);
+        x.min = 50.0;
+        x.bands = cbcl_syndrome_bands();
+        x
+    })
+    .collect();
+    for (k, n) in [
+        ("internalizing", "מופנם (Internalizing)"),
+        ("externalizing", "מוחצן (Externalizing)"),
+        ("total", "ציון כולל"),
+    ] {
+        let mut x = m(k, n, "", "סולמות רחבים", TConcern);
+        x.bands = cbcl_broad_bands();
+        cbcl_school.push(x);
+    }
 
     vec![
         Instrument {
@@ -314,6 +423,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: STANDARD_NOTE.into(),
             min_age_months: 30,
             max_age_months: 91,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 m("fsiq", "מנת משכל כללית", "FSIQ", "מדדים", Standard),
                 m("vci", "הבנה מילולית", "VCI", "מדדים", Standard),
@@ -353,6 +464,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: STANDARD_NOTE.into(),
             min_age_months: 72,
             max_age_months: 203,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 m("fsiq", "מנת משכל כללית", "FSIQ", "מדדים", Standard),
                 m("vci", "הבנה מילולית", "VCI", "מדדים", Standard),
@@ -388,6 +501,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: STANDARD_NOTE.into(),
             min_age_months: 30,
             max_age_months: 87,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 m("fsiq", "מנת משכל כללית", "FSIQ", "מדדים", Standard),
                 m("viq", "מנת משכל מילולית", "VIQ", "מדדים", Standard),
@@ -420,6 +535,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: STANDARD_NOTE.into(),
             min_age_months: 0,
             max_age_months: 42,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 with_aliases(
                     m("cognitive", "קוגניטיבי", "COG", "מדדים", Standard),
@@ -440,6 +557,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: "הציון המסתגל הכללי והאשכולות הם ציוני תקן (ממוצע 100, סטיית תקן 15); תחומי המיומנות הם ציונים מותאמים (ממוצע 10, סטיית תקן 3).".into(),
             min_age_months: 0,
             max_age_months: 1079,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 m("gac", "ציון מסתגל כללי", "GAC", "מדדים", Standard),
                 m("conceptual", "מושגי", "CON", "מדדים", Standard),
@@ -458,12 +577,33 @@ fn build_table() -> Vec<Instrument> {
             ],
         },
         Instrument {
+            key: "abas_2".into(),
+            name: "ABAS-II".into(),
+            description_he: "סולם התנהגות מסתגלת, מהדורה שנייה (דיווח הורים או צוות המסגרת)".into(),
+            scale_note_he: "הציון המסתגל הכללי ושלושת התחומים הם ציוני תקן (ממוצע 100, סטיית תקן 15).".into(),
+            min_age_months: 0,
+            max_age_months: 1079,
+            raters: false,
+            validity_scales: false,
+            measures: [
+                ("gac", "ציון מסתגל כללי", "GAC"),
+                ("conceptual", "מושגי", "CON"),
+                ("social", "חברתי", "SOC"),
+                ("practical", "מעשי", "PRA"),
+            ]
+            .iter()
+            .map(|(k, n, a)| with_table(m(k, n, a, "מדדים", Standard), 40.0, 160.0, abas2_bands()))
+            .collect(),
+        },
+        Instrument {
             key: "asrs".into(),
             name: "ASRS".into(),
             description_he: "סולם דירוג לספקטרום האוטיסטי (הורים / גננת)".into(),
             scale_note_he: "ציוני T (ממוצע 50, סטיית תקן 10). ציון T של 60 ומעלה מעלה חשד לקשיים בתחום.".into(),
             min_age_months: 24,
             max_age_months: 227,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 m("total", "ציון כולל", "T", "סולמות", TConcern),
                 m("social_communication", "תקשורת חברתית", "SC", "סולמות", TConcern),
@@ -478,6 +618,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: "ציוני T. בסולמות התסמונת: 65–69 גבולי, 70 ומעלה קליני. בסולמות הרחבים: 60–63 גבולי, 64 ומעלה קליני.".into(),
             min_age_months: 18,
             max_age_months: 71,
+            raters: false,
+            validity_scales: false,
             measures: cbcl,
         },
         Instrument {
@@ -487,6 +629,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: "ציוני T (ממוצע 50, סטיית תקן 10); ככל שהערך גבוה יותר, הקושי רב יותר. ציון T של 65 ומעלה מוגבר באופן מובהק קלינית.".into(),
             min_age_months: 24,
             max_age_months: 71,
+            raters: false,
+            validity_scales: false,
             measures: [
                 ("inhibit", "עכבה", "INH", "סולמות"),
                 ("shift", "גמישות", "SHF", "סולמות"),
@@ -506,12 +650,47 @@ fn build_table() -> Vec<Instrument> {
             .collect(),
         },
         Instrument {
+            key: "cbcl_6_18".into(),
+            name: "CBCL 6–18 (אכנבך)".into(),
+            description_he: "רשימת התנהגויות לילד בגיל בית הספר, דיווח הורים".into(),
+            scale_note_he: "ציוני T. בסולמות התסמונת: 65–69 גבולי, 70 ומעלה קליני. בסולמות הרחבים: 60–63 גבולי, 64 ומעלה קליני.".into(),
+            min_age_months: 72,
+            max_age_months: 227,
+            raters: false,
+            validity_scales: false,
+            measures: cbcl_school,
+        },
+        Instrument {
+            key: "conners_ec".into(),
+            name: "Conners EC".into(),
+            description_he: "סולמות קונרס לגיל הרך, סולמות ההתנהגות (דיווח הורים או צוות המסגרת)".into(),
+            scale_note_he: "ציוני T (ממוצע 50, סטיית תקן 10): עד 59 בטווח התקין, 60 עד 64 ממוצע גבוה, 65 עד 69 מוגבר, 70 ומעלה מוגבר מאוד.".into(),
+            min_age_months: 24,
+            max_age_months: 83,
+            raters: false,
+            validity_scales: false,
+            measures: [
+                ("inattention_hyperactivity", "חוסר קשב והיפראקטיביות", "IN/HY"),
+                ("defiant_aggressive", "התנהגות מתנגדת ותוקפנית", "DA"),
+                ("social_atypical", "תפקוד חברתי והתנהגות לא טיפוסית", "SF/AB"),
+                ("anxiety", "חרדה", "AN"),
+                ("mood_affect", "מצב רוח ואפקט", "MA"),
+                ("physical", "תסמינים גופניים", "PS"),
+                ("global_index", "מדד כללי", "GI"),
+            ]
+            .iter()
+            .map(|(k, n, a)| with_table(m(k, n, a, "סולמות", TConcern), 20.0, 100.0, conners_bands()))
+            .collect(),
+        },
+        Instrument {
             key: "vineland_3".into(),
             name: "Vineland-3".into(),
             description_he: "סולמות וינלנד להתנהגות מסתגלת (ראיון עם ההורים או דירוג של ההורים / הצוות)".into(),
             scale_note_he: "המדד הכללי והתחומים הם ציוני תקן (ממוצע 100, סטיית תקן 15); תת-התחומים הם ציוני v (ממוצע 15, סטיית תקן 3).".into(),
             min_age_months: 0,
             max_age_months: 1079,
+            raters: false,
+            validity_scales: false,
             measures: [
                 ("abc", "מדד התנהגות מסתגלת", "ABC"),
                 ("communication", "תקשורת", "COM"),
@@ -547,6 +726,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: "המדד המשולב ללמידה מוקדמת הוא ציון תקן (ממוצע 100, סטיית תקן 15); הסולמות הם ציוני T (ממוצע 50, סטיית תקן 10).".into(),
             min_age_months: 0,
             max_age_months: 68,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 with_table(
                     m("elc", "מדד משולב ללמידה מוקדמת", "ELC", "מדדים", Standard),
@@ -568,6 +749,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: "הציון מושווה לנקודת החתך של המודול שהועבר.".into(),
             min_age_months: 12,
             max_age_months: 1200,
+            raters: false,
+            validity_scales: false,
             measures: vec![
                 m("social_affect", "אפקט חברתי", "SA", "ציונים", RawCutoff),
                 m("rrb", "התנהגויות מוגבלות וחזרתיות", "RRB", "ציונים", RawCutoff),
@@ -576,12 +759,30 @@ fn build_table() -> Vec<Instrument> {
             ],
         },
         Instrument {
+            key: "asd_peds".into(),
+            name: "ASD-PEDS".into(),
+            description_he: "תצפית קצרה לפעוטות בשאלת הספקטרום האוטיסטי".into(),
+            scale_note_he: "הציון הכולל מושווה לערך הסף שהמאבחנת רושמת מהמדריך.".into(),
+            min_age_months: 14,
+            max_age_months: 48,
+            raters: false,
+            validity_scales: false,
+            measures: vec![with_table(
+                m("total", "ציון כולל", "Total", "ציונים", RawCutoff),
+                7.0,
+                28.0,
+                Vec::new(),
+            )],
+        },
+        Instrument {
             key: "cars_2".into(),
             name: "CARS-2".into(),
             description_he: "סולם דירוג לאוטיזם בילדות (גרסה סטנדרטית)".into(),
             scale_note_he: "ציון כולל: מתחת ל-30 מעט או ללא תסמינים, 30 עד 36.5 קל-בינוני, 37 ומעלה חמור.".into(),
             min_age_months: 24,
             max_age_months: 1200,
+            raters: false,
+            validity_scales: false,
             measures: vec![m("total", "ציון כולל", "Total", "ציונים", Cars)],
         },
         Instrument {
@@ -591,6 +792,8 @@ fn build_table() -> Vec<Instrument> {
             scale_note_he: "ציוני T (ממוצע 50, סטיית תקן 10): עד 59 בטווח התקין, 60 עד 65 קושי בדרגה קלה, 66 עד 75 בדרגה בינונית, 76 ומעלה בדרגה חמורה.".into(),
             min_age_months: 30,
             max_age_months: 1200,
+            raters: false,
+            validity_scales: false,
             measures: [
                 ("total", "ציון כולל", "Total", "סולמות"),
                 ("awareness", "מודעות חברתית", "AWR", "סולמות"),
@@ -712,9 +915,17 @@ pub struct ScoreSheet {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub basis: Option<RelativeBasis>,
+    /// Who filled the questionnaire in (D-224). `None`: not said, or not a questionnaire.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rater: Option<Rater>,
+    /// What its validity scales say (D-224). `None`: not said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub validity: Option<Validity>,
 }
 
-fn fmt_value(v: f64) -> String {
+pub(crate) fn fmt_value(v: f64) -> String {
     if (v - v.round()).abs() < 1e-9 {
         format!("{v:.0}")
     } else {
@@ -806,7 +1017,7 @@ fn entries_of(sheet: &ScoreSheet) -> Option<Checked<'_>> {
 }
 
 /// "מנת משכל כללית (FSIQ)".
-fn measure_label(measure: &Measure) -> String {
+pub(crate) fn measure_label(measure: &Measure) -> String {
     if measure.abbr.is_empty() {
         measure.name_he.clone()
     } else {
@@ -1060,10 +1271,23 @@ type OrderGroup<'a> = (&'a str, ScoreScale, Vec<(String, f64)>);
 /// [`format_sheet`], leaving out what she does not write beside scores (K12). The relative
 /// places follow the sheet's recorded basis (D-190).
 pub fn format_sheet_with(sheet: &ScoreSheet, habits: SheetHabits) -> Result<String, String> {
+    format_sheet_beside(sheet, habits, None)
+}
+
+/// [`format_sheet_with`], and when `other` is the same questionnaire filled in by the other
+/// rater, the comparison of the two reports (D-224).
+pub fn format_sheet_beside(
+    sheet: &ScoreSheet,
+    habits: SheetHabits,
+    other: Option<&ScoreSheet>,
+) -> Result<String, String> {
     let (inst, entries) = checked(sheet)?;
     let mut out = format!("{} – {}\n", inst.name, inst.description_he);
     if !sheet.module.trim().is_empty() {
         out.push_str(&format!("מודול: {}\n", sheet.module.trim()));
+    }
+    if let Some(rater) = sheet.rater.filter(|_| inst.raters) {
+        out.push_str(&format!("הדיווח מולא על ידי {}.\n", rater.label()));
     }
     let mut group = String::new();
     let mut indexes: Vec<(String, f64)> = Vec::new();
@@ -1132,6 +1356,18 @@ pub fn format_sheet_with(sheet: &ScoreSheet, habits: SheetHabits) -> Result<Stri
     }
     out.push_str(RANGES_NOTE);
     out.push('\n');
+    if let Some(validity) = sheet.validity.filter(|_| inst.validity_scales) {
+        out.push_str(match validity {
+            Validity::Valid => VALIDITY_OK,
+            Validity::Doubtful => VALIDITY_DOUBTFUL,
+        });
+        out.push('\n');
+    }
+    if let Some(other) = other {
+        if let Some(lines) = crate::raters::comparison(sheet, other) {
+            out.push_str(&lines);
+        }
+    }
     if !sheet.notes.trim().is_empty() {
         out.push_str(&format!("הערות המאבחנת: {}\n", sheet.notes.trim()));
     }
@@ -2643,6 +2879,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let groups: Vec<ParentGroup> = sheet_bands(&sheet)
             .unwrap()
@@ -2674,6 +2912,8 @@ mod tests {
             entries: vec![entry("total", 32.0)],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         assert!(sheet_bands(&asrs).unwrap().is_empty());
     }
@@ -2821,6 +3061,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let full = format_sheet(&sheet).unwrap_or_default();
         let hers = format_sheet_with(&sheet, h).unwrap_or_default();
@@ -2851,6 +3093,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let cases = sheet_cases(&sheet);
         let of = |m: &str| cases.iter().find(|c| c.measure == m).unwrap().cases.clone();
@@ -2888,6 +3132,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let cases = sheet_cases(&sheet);
         let of = |m: &str| cases.iter().find(|c| c.measure == m).unwrap().cases.clone();
@@ -2959,6 +3205,8 @@ mod tests {
                 .collect(),
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         }
     }
 
@@ -3166,6 +3414,8 @@ mod tests {
             }],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         assert_eq!(
             kinds(
@@ -3190,6 +3440,8 @@ mod tests {
             }],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let sheets = std::slice::from_ref(&ados);
         // The right cut-off is not "a number unlike the table" either.
@@ -3339,6 +3591,8 @@ mod tests {
             }],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let ados = sheet("ados_2", Some(11.0), 14.0);
         let cars = sheet("cars_2", None, 32.0);
@@ -3436,6 +3690,8 @@ mod tests {
             .collect(),
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&brief).unwrap();
         assert!(
@@ -3488,6 +3744,8 @@ mod tests {
             .collect(),
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&vineland).unwrap();
         let line = text.lines().find(|l| l.contains("מהגבוה לנמוך")).unwrap();
@@ -3512,6 +3770,8 @@ mod tests {
             .collect(),
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&ados).unwrap();
         assert!(!text.contains("מהגבוה לנמוך"), "{text}");
@@ -3603,6 +3863,8 @@ mod tests {
             ],
             notes: "שיתף פעולה לאורך כל ההעברה".into(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&sheet).unwrap_or_else(|e| panic!("{e}"));
         assert!(
@@ -3641,6 +3903,8 @@ mod tests {
             }],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&ados).unwrap_or_else(|e| panic!("{e}"));
         assert!(
@@ -3669,6 +3933,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&sheet).unwrap_or_else(|e| panic!("{e}"));
         let line = text
@@ -3696,6 +3962,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let text = format_sheet(&vineland).unwrap_or_else(|e| panic!("{e}"));
         let line = text
@@ -3722,6 +3990,8 @@ mod tests {
             }],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         assert!(format_sheet(&sheet).is_err_and(|e| e.contains("מחוץ לטווח")));
     }
@@ -3832,6 +4102,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let (title, rows, note) = sheet_table(&sheet).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(title, "WPPSI-IV");
@@ -3857,6 +4129,8 @@ mod tests {
             }],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let (title, rows, _) = sheet_table(&ados).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(title, "ADOS-2 · מודול 2");
@@ -3899,6 +4173,8 @@ mod tests {
             ],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let ados = ScoreSheet {
             instrument: "ados_2".into(),
@@ -3907,6 +4183,8 @@ mod tests {
             entries: vec![entry("total", 11.0, "")],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let only_subtests = ScoreSheet {
             instrument: "wisc_v".into(),
@@ -3915,6 +4193,8 @@ mod tests {
             entries: vec![entry("matrix", 9.0, "")],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let unknown = ScoreSheet {
             instrument: "no_such_test".into(),
@@ -3923,6 +4203,8 @@ mod tests {
             entries: vec![entry("fsiq", 100.0, "")],
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         let sheets = [
             cognitive.clone(),

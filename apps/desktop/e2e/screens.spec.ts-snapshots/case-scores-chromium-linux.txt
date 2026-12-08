@@ -16,14 +16,18 @@ radio "WISC-V · טיוטה" @1008,240 112x32
 radio "WPPSI-III · טיוטה" @864,240 128x32
 radio "Bayley-# · טיוטה" @736,240 128x32
 radio "ABAS-# · טיוטה" @624,240 112x32
-radio "ASRS · טיוטה" @512,240 96x32
-radio "CBCL #½–# (אכנבך) · טיוטה" @1072,288 192x32
-radio "BRIEF-P · טיוטה" @944,288 128x32
-radio "Vineland-# · טיוטה" @784,288 144x32
-radio "MSEL · טיוטה" @688,288 112x32
-radio "ADOS-# · טיוטה" @560,288 112x32
-radio "CARS-# · טיוטה" @1136,336 112x32
-radio "SRS-# · טיוטה" @1024,336 112x32
+radio "ABAS-II · טיוטה" @496,240 112x32
+radio "ASRS · טיוטה" @1152,288 96x32
+radio "CBCL #½–# (אכנבך) · טיוטה" @960,288 192x32
+radio "BRIEF-P · טיוטה" @832,288 128x32
+radio "CBCL #–# (אכנבך) · טיוטה" @640,288 192x32
+radio "Conners EC · טיוטה" @480,288 144x32
+radio "Vineland-# · טיוטה" @1120,336 144x32
+radio "MSEL · טיוטה" @1008,336 112x32
+radio "ADOS-# · טיוטה" @880,336 112x32
+radio "ASD-PEDS · טיוטה" @736,336 128x32
+radio "CARS-# · טיוטה" @624,336 112x32
+radio "SRS-# · טיוטה" @512,336 112x32
 input "" @960,512 80x32
 input "הערה למנת משכל כללית" @480,512 256x32
 input "" @960,560 80x32

@@ -1,7 +1,7 @@
 import { scrollGlide } from "../../motionPref";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useApp } from "../../App";
-import { ipc, type CaseDetail, type ReportSettings, type TemplateView } from "../../ipc/client";
+import { ipc, type CaseDetail, type DsmOutcome, type ReportSettings, type TemplateView } from "../../ipc/client";
 import { kindLabel, STALE_EDIT } from "../../i18n/he";
 import { ageWords } from "../../components/AgeField";
 import { ErrorLine, SparkIcon } from "../../components/ui";
@@ -11,7 +11,8 @@ import { useHoldUnsaved } from "../../components/Unsaved";
 import { useKept } from "../../kept";
 import { SectionGuide, guideOpenKey } from "../../components/SectionGuide";
 import { SectionLibraryPanel } from "../../components/SectionLibrary";
-import { DsmSeverityPanel } from "../../components/DsmSeverity";
+import { DsmSeverityPanel, outcomeWords } from "../../components/DsmSeverity";
+import { AdosItemsPanel } from "../../components/AdosItems";
 import { LocalText, type LocalTextHandle } from "../../components/LocalText";
 import { PARAGRAPH_HINTS } from "../../i18n/suggestions";
 import { ParagraphVersions } from "../../components/ParagraphVersions";
@@ -535,7 +536,9 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
   // is written with no level until then.
   const severity = detail.meta.dsm_severity;
   const severitySet = severity?.social != null || severity?.restricted != null;
-  const [severityOpen, setSeverityOpen] = useState(!severitySet);
+  // D-221: a level goes only with criteria that are met (or with no decision yet).
+  const withLevels = detail.meta.dsm_outcome == null || detail.meta.dsm_outcome === "met";
+  const [severityOpen, setSeverityOpen] = useState(!severitySet && withLevels);
   // D-168: her diagnoses and recommendations from her past reports. On the diagnoses section
   // the list leads, open, before any drafting: the psychologist diagnoses, not the AI.
   const hasLibrary = s.key === "diagnoses" || s.key === "recommendations";
@@ -853,10 +856,13 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
       )}
       {focused && s.key === "dsm" && (
         <details className="a4-fold" open={severityOpen} onToggle={(e) => setSeverityOpen(e.currentTarget.open)}>
-          <summary>רמת החומרה: {severityWords(severity)}</summary>
-          {!severitySet && <span className="small muted">עד שתקבעי דרגה, הטיוטה של הסעיף נכתבת בלי דרגה.</span>}
-          <DsmSeverityPanel caseId={caseId} severity={severity} onSaved={reload} />
+          <summary>{dsmLine(detail.meta.dsm_outcome, severity)}</summary>
+          {!severitySet && withLevels && <span className="small muted">עד שתקבעי דרגה, הטיוטה של הסעיף נכתבת בלי דרגה.</span>}
+          <DsmSeverityPanel caseId={caseId} severity={severity} outcome={detail.meta.dsm_outcome} onSaved={reload} />
         </details>
+      )}
+      {focused && s.key === "communication" && !job && (
+        <div className="a4-panel"><AdosItemsPanel caseId={caseId} onAdded={reload} /></div>
       )}
       {s.key === "diagnoses" && library && <div className="a4-panel">{library}</div>}
 
@@ -1050,6 +1056,15 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
 }
 
 /** The DSM level in a few words: each domain's, or that none was set. */
+/** The folded line of the DSM section: her decision about the criteria (D-221), then the
+ *  levels where a level is written. With no decision it reads as it did before. */
+export function dsmLine(outcome: DsmOutcome | null | undefined, severity: { social: number | null; restricted: number | null } | null | undefined): string {
+  const decided = outcomeWords(outcome);
+  if (decided === null) return `רמת החומרה: ${severityWords(severity)}`;
+  if (outcome !== "met") return `ההכרעה: ${decided}`;
+  return `ההכרעה: ${decided} · רמת החומרה: ${severityWords(severity)}`;
+}
+
 export function severityWords(severity: { social: number | null; restricted: number | null } | null | undefined): string {
   const social = severity?.social ?? null;
   const restricted = severity?.restricted ?? null;

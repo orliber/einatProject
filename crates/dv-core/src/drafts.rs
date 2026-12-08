@@ -3,6 +3,9 @@
 use super::*;
 
 /// Sections that sum up the body rather than add to it (G2).
+/// The section the ADOS description is written in.
+const ADOS_SECTION: &str = "communication";
+
 pub(crate) const CLOSING_SECTIONS: &[&str] = &[
     "summary",
     "diagnoses",
@@ -124,6 +127,9 @@ impl Core {
         // (D-161). The stored wording, not the names put back: correcting a name keeps them.
         let mut on_page: std::collections::HashMap<String, String> =
             std::collections::HashMap::new();
+        // The scores the body gives (D-219), read once and only when the summary has text.
+        let summary_body: std::cell::OnceCell<Vec<dv_domain::ScoreMention>> =
+            std::cell::OnceCell::new();
         let mut sections = Vec::new();
         for part in &structure.parts {
             for s in &part.sections {
@@ -209,6 +215,28 @@ impl Core {
                                 dv_domain::check_recommendations(&d.text_tagged, &body),
                             ));
                         }
+                        // The summary against the body (D-219), whoever wrote it and also
+                        // once approved: a score that is not the body's, then any other
+                        // number the body does not hold. A proposal of the AI already has
+                        // the second from the check of its sources.
+                        if s.key == "summary" {
+                            let mut lines = dv_domain::check_summary_scores_with(
+                                &d.text_tagged,
+                                summary_body.get_or_init(|| dv_domain::body_scores(&body)),
+                            );
+                            if !(d.author == Author::Ai && d.status == DraftStatus::Proposed) {
+                                let plain = without_tags(&d.text_tagged);
+                                for n in dv_ai::numbers_not_in(&plain, &rests_on) {
+                                    if !lines.iter().any(|l| l.contains(&format!(" {n}, ובגוף")))
+                                    {
+                                        lines.push(format!(
+                                            "המספר {n} כתוב בסיכום ולא מופיע בגוף הדוח – לבדוק"
+                                        ));
+                                    }
+                                }
+                            }
+                            notes.extend(tag(NoteKind::SummaryNumber, lines));
+                        }
                         // A level in the DSM section that is not the one she set (round 43).
                         if s.key == "dsm" {
                             notes.extend(tag(
@@ -217,6 +245,13 @@ impl Core {
                                     &d.text_tagged,
                                     meta.dsm_severity.as_ref(),
                                 ),
+                            ));
+                        }
+                        // The opposite of the outcome she set (D-221), where it is said.
+                        if matches!(s.key.as_str(), "dsm" | "summary") {
+                            notes.extend(tag(
+                                NoteKind::DsmOutcome,
+                                dv_domain::check_dsm_outcome(&d.text_tagged, meta.dsm_outcome),
                             ));
                         }
                         notes.extend(tag(
@@ -556,6 +591,47 @@ impl Core {
         Ok(())
     }
 
+    /// The ADOS-2 items with their endings (D-222), worded for the case's child.
+    pub fn ados_items(&mut self, case_id: &str) -> Result<Vec<dv_domain::AdosItem>, CoreError> {
+        let meta = self.vault_ref()?.case_meta(case_id)?;
+        Ok(dv_domain::ados_items(meta.child_gender))
+    }
+
+    /// Her ADOS choices as paragraphs of the communication section (D-222): one for each part
+    /// that has a choice, under the part's sub-heading, stored as her own approved
+    /// paragraphs, in the parts' order, at the end of the section. The sentences are fixed
+    /// wording put together in code: nothing is sent, and no AI writes them. Returns how many
+    /// paragraphs were added. Refused for a case whose report has no such section.
+    pub fn add_ados_paragraphs(
+        &mut self,
+        case_id: &str,
+        choices: &[dv_domain::AdosChoice],
+    ) -> Result<u32, CoreError> {
+        let v = self.vault_ref()?;
+        if crate::structure_for(v, case_id)?
+            .section(ADOS_SECTION)
+            .is_none()
+        {
+            return Err(CoreError::NotFound("הסעיף".to_owned()));
+        }
+        let gender = v.case_meta(case_id)?.child_gender;
+        let paragraphs = dv_domain::ados_paragraphs(choices, gender)
+            .map_err(|_| CoreError::Refused("הבחירה לא נמצאה ברשימת הפריטים.".to_owned()))?;
+        if paragraphs.is_empty() {
+            return Err(CoreError::Refused("לא נבחר אף פריט.".to_owned()));
+        }
+        let mut added = 0u32;
+        for (heading, text) in paragraphs {
+            self.add_own_paragraph(
+                case_id,
+                ADOS_SECTION,
+                &dv_domain::with_subheading(&text, &heading),
+            )?;
+            added += 1;
+        }
+        Ok(added)
+    }
+
     // ------------------------------------------------------------ AI: prepare → approve → send
 }
 
@@ -593,6 +669,28 @@ pub(crate) fn paragraph_to_send(
         v.practitioner()?.names.first().map(String::as_str),
         &v.masks(case_id)?,
     ))
+}
+
+/// `text` without its tags ("[שם_2]"): a tag's number is no number of the report.
+fn without_tags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let (before, from) = rest.split_at(open);
+        out.push_str(before);
+        match from.find(']') {
+            Some(close) => rest = from.get(close + 1..).unwrap_or_default(),
+            None => {
+                rest = from;
+                break;
+            }
+        }
+        if rest.is_empty() {
+            break;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// A number the AI wrote that nothing the paragraph rests on holds (D-150): the same check as

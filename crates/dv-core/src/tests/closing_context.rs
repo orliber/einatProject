@@ -87,6 +87,8 @@ fn wppsi() -> dv_domain::ScoreSheet {
         ],
         notes: String::new(),
         basis: None,
+        rater: None,
+        validity: None,
     }
 }
 

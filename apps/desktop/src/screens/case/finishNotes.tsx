@@ -14,6 +14,8 @@ export const NOTE_TITLE: Record<NoteKind, string> = {
   grade: "כיתה או מסגרת שלא תואמות את פרטי התיק",
   recommendation_basis: "המלצה בלי ממצא שמסביר אותה",
   dsm_severity: "רמת חומרה לפי DSM",
+  dsm_outcome: "ההכרעה לפי DSM",
+  summary_number: "מספר בסיכום שלא תואם את גוף הדוח",
   term: "מונח מקצועי",
   interpretation: "פירוש של תוצאה",
   number_not_in_sources: "מספר שלא מופיע בחומרים",

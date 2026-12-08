@@ -240,6 +240,20 @@ describe("ScoresView", () => {
     expect(saved[0]?.cutoff).toBe(8);
   });
 
+  it("a questionnaire says who filled it in and what its validity scales say; a test asks neither (D-224)", async () => {
+    mount();
+    await screen.findByRole("radio", { name: "WISC-V" });
+    expect(screen.queryByLabelText("מי מילא")).toBeNull();
+    expect(screen.queryByLabelText("מדדי התקפות (מדף הציינון)")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "BRIEF-P" }));
+    fireEvent.change(await screen.findByLabelText("עכבה", { selector: "input" }), { target: { value: "70" } });
+    fireEvent.change(screen.getByLabelText("מי מילא"), { target: { value: "teacher" } });
+    fireEvent.change(screen.getByLabelText("מדדי התקפות (מדף הציינון)"), { target: { value: "doubtful" } });
+    await userEvent.setup().click(screen.getByRole("button", { name: "שמירה בתיק" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ instrument: "brief_p", rater: "teacher", validity: "doubtful" });
+  });
+
   it("says in one line what is still missing", async () => {
     mount();
     await screen.findByRole("radio", { name: "WISC-V" });

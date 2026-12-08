@@ -1269,7 +1269,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "wisc_v",
@@ -2373,7 +2375,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "wppsi_iii",
@@ -3327,7 +3331,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "bayley_4",
@@ -3695,7 +3701,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "abas_3",
@@ -4401,7 +4409,237 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
+  },
+  {
+    "key": "abas_2",
+    "name": "ABAS-II",
+    "description_he": "סולם התנהגות מסתגלת, מהדורה שנייה (דיווח הורים או צוות המסגרת)",
+    "scale_note_he": "הציון המסתגל הכללי ושלושת התחומים הם ציוני תקן (ממוצע 100, סטיית תקן 15).",
+    "min_age_months": 0,
+    "max_age_months": 1079,
+    "measures": [
+      {
+        "key": "gac",
+        "name_he": "ציון מסתגל כללי",
+        "abbr": "GAC",
+        "group": "מדדים",
+        "scale": "standard",
+        "min": 40.0,
+        "max": 160.0,
+        "bands": [
+          {
+            "min": 130.0,
+            "max": 160.0,
+            "label": "גבוה מאוד",
+            "level": 0
+          },
+          {
+            "min": 120.0,
+            "max": 129.0,
+            "label": "גבוה",
+            "level": 0
+          },
+          {
+            "min": 110.0,
+            "max": 119.0,
+            "label": "מעל הממוצע",
+            "level": 0
+          },
+          {
+            "min": 90.0,
+            "max": 109.0,
+            "label": "ממוצע",
+            "level": 0
+          },
+          {
+            "min": 80.0,
+            "max": 89.0,
+            "label": "מתחת לממוצע",
+            "level": 1
+          },
+          {
+            "min": 71.0,
+            "max": 79.0,
+            "label": "גבולי",
+            "level": 2
+          },
+          {
+            "min": 40.0,
+            "max": 70.0,
+            "label": "נמוך מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "conceptual",
+        "name_he": "מושגי",
+        "abbr": "CON",
+        "group": "מדדים",
+        "scale": "standard",
+        "min": 40.0,
+        "max": 160.0,
+        "bands": [
+          {
+            "min": 130.0,
+            "max": 160.0,
+            "label": "גבוה מאוד",
+            "level": 0
+          },
+          {
+            "min": 120.0,
+            "max": 129.0,
+            "label": "גבוה",
+            "level": 0
+          },
+          {
+            "min": 110.0,
+            "max": 119.0,
+            "label": "מעל הממוצע",
+            "level": 0
+          },
+          {
+            "min": 90.0,
+            "max": 109.0,
+            "label": "ממוצע",
+            "level": 0
+          },
+          {
+            "min": 80.0,
+            "max": 89.0,
+            "label": "מתחת לממוצע",
+            "level": 1
+          },
+          {
+            "min": 71.0,
+            "max": 79.0,
+            "label": "גבולי",
+            "level": 2
+          },
+          {
+            "min": 40.0,
+            "max": 70.0,
+            "label": "נמוך מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "social",
+        "name_he": "חברתי",
+        "abbr": "SOC",
+        "group": "מדדים",
+        "scale": "standard",
+        "min": 40.0,
+        "max": 160.0,
+        "bands": [
+          {
+            "min": 130.0,
+            "max": 160.0,
+            "label": "גבוה מאוד",
+            "level": 0
+          },
+          {
+            "min": 120.0,
+            "max": 129.0,
+            "label": "גבוה",
+            "level": 0
+          },
+          {
+            "min": 110.0,
+            "max": 119.0,
+            "label": "מעל הממוצע",
+            "level": 0
+          },
+          {
+            "min": 90.0,
+            "max": 109.0,
+            "label": "ממוצע",
+            "level": 0
+          },
+          {
+            "min": 80.0,
+            "max": 89.0,
+            "label": "מתחת לממוצע",
+            "level": 1
+          },
+          {
+            "min": 71.0,
+            "max": 79.0,
+            "label": "גבולי",
+            "level": 2
+          },
+          {
+            "min": 40.0,
+            "max": 70.0,
+            "label": "נמוך מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "practical",
+        "name_he": "מעשי",
+        "abbr": "PRA",
+        "group": "מדדים",
+        "scale": "standard",
+        "min": 40.0,
+        "max": 160.0,
+        "bands": [
+          {
+            "min": 130.0,
+            "max": 160.0,
+            "label": "גבוה מאוד",
+            "level": 0
+          },
+          {
+            "min": 120.0,
+            "max": 129.0,
+            "label": "גבוה",
+            "level": 0
+          },
+          {
+            "min": 110.0,
+            "max": 119.0,
+            "label": "מעל הממוצע",
+            "level": 0
+          },
+          {
+            "min": 90.0,
+            "max": 109.0,
+            "label": "ממוצע",
+            "level": 0
+          },
+          {
+            "min": 80.0,
+            "max": 89.0,
+            "label": "מתחת לממוצע",
+            "level": 1
+          },
+          {
+            "min": 71.0,
+            "max": 79.0,
+            "label": "גבולי",
+            "level": 2
+          },
+          {
+            "min": 40.0,
+            "max": 70.0,
+            "label": "נמוך מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      }
+    ],
+    "raters": true,
+    "validity_scales": false
   },
   {
     "key": "asrs",
@@ -4555,7 +4793,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
   },
   {
     "key": "cbcl_1_5",
@@ -4865,7 +5105,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "brief_p",
@@ -5147,7 +5389,615 @@
           "ציון ניהולי כללי"
         ]
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": true
+  },
+  {
+    "key": "cbcl_6_18",
+    "name": "CBCL 6–18 (אכנבך)",
+    "description_he": "רשימת התנהגויות לילד בגיל בית הספר, דיווח הורים",
+    "scale_note_he": "ציוני T. בסולמות התסמונת: 65–69 גבולי, 70 ומעלה קליני. בסולמות הרחבים: 60–63 גבולי, 64 ומעלה קליני.",
+    "min_age_months": 72,
+    "max_age_months": 227,
+    "measures": [
+      {
+        "key": "anxious_depressed",
+        "name_he": "חרדה/דיכאון",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "withdrawn_depressed",
+        "name_he": "הסתגרות/דיכאון",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "somatic",
+        "name_he": "תלונות סומטיות",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "social_problems",
+        "name_he": "בעיות חברתיות",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "thought_problems",
+        "name_he": "בעיות חשיבה",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "attention",
+        "name_he": "בעיות קשב",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "rule_breaking",
+        "name_he": "התנהגות מפרת כללים",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "aggressive",
+        "name_he": "התנהגות תוקפנית",
+        "abbr": "",
+        "group": "סולמות תסמונת",
+        "scale": "t_concern",
+        "min": 50.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 50.0,
+            "max": 64.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "internalizing",
+        "name_he": "מופנם (Internalizing)",
+        "abbr": "",
+        "group": "סולמות רחבים",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 63.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 64.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "externalizing",
+        "name_he": "מוחצן (Externalizing)",
+        "abbr": "",
+        "group": "סולמות רחבים",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 63.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 64.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "total",
+        "name_he": "ציון כולל",
+        "abbr": "",
+        "group": "סולמות רחבים",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 63.0,
+            "label": "בטווח הגבולי",
+            "level": 1
+          },
+          {
+            "min": 64.0,
+            "max": 100.0,
+            "label": "בטווח הקליני",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      }
+    ],
+    "raters": false,
+    "validity_scales": false
+  },
+  {
+    "key": "conners_ec",
+    "name": "Conners EC",
+    "description_he": "סולמות קונרס לגיל הרך, סולמות ההתנהגות (דיווח הורים או צוות המסגרת)",
+    "scale_note_he": "ציוני T (ממוצע 50, סטיית תקן 10): עד 59 בטווח התקין, 60 עד 64 ממוצע גבוה, 65 עד 69 מוגבר, 70 ומעלה מוגבר מאוד.",
+    "min_age_months": 24,
+    "max_age_months": 83,
+    "measures": [
+      {
+        "key": "inattention_hyperactivity",
+        "name_he": "חוסר קשב והיפראקטיביות",
+        "abbr": "IN/HY",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "defiant_aggressive",
+        "name_he": "התנהגות מתנגדת ותוקפנית",
+        "abbr": "DA",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "social_atypical",
+        "name_he": "תפקוד חברתי והתנהגות לא טיפוסית",
+        "abbr": "SF/AB",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "anxiety",
+        "name_he": "חרדה",
+        "abbr": "AN",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "mood_affect",
+        "name_he": "מצב רוח ואפקט",
+        "abbr": "MA",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "physical",
+        "name_he": "תסמינים גופניים",
+        "abbr": "PS",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      },
+      {
+        "key": "global_index",
+        "name_he": "מדד כללי",
+        "abbr": "GI",
+        "group": "סולמות",
+        "scale": "t_concern",
+        "min": 20.0,
+        "max": 100.0,
+        "bands": [
+          {
+            "min": 20.0,
+            "max": 59.0,
+            "label": "בטווח התקין",
+            "level": 0
+          },
+          {
+            "min": 60.0,
+            "max": 64.0,
+            "label": "ממוצע גבוה",
+            "level": 1
+          },
+          {
+            "min": 65.0,
+            "max": 69.0,
+            "label": "מוגבר",
+            "level": 2
+          },
+          {
+            "min": 70.0,
+            "max": 100.0,
+            "label": "מוגבר מאוד",
+            "level": 3
+          }
+        ],
+        "aliases": []
+      }
+    ],
+    "raters": true,
+    "validity_scales": true
   },
   {
     "key": "vineland_3",
@@ -5829,7 +6679,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "mullen",
@@ -6091,7 +6943,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "ados_2",
@@ -6170,7 +7024,32 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
+  },
+  {
+    "key": "asd_peds",
+    "name": "ASD-PEDS",
+    "description_he": "תצפית קצרה לפעוטות בשאלת הספקטרום האוטיסטי",
+    "scale_note_he": "הציון הכולל מושווה לערך הסף שהמאבחנת רושמת מהמדריך.",
+    "min_age_months": 14,
+    "max_age_months": 48,
+    "measures": [
+      {
+        "key": "total",
+        "name_he": "ציון כולל",
+        "abbr": "Total",
+        "group": "ציונים",
+        "scale": "raw_cutoff",
+        "min": 7.0,
+        "max": 28.0,
+        "bands": [],
+        "aliases": []
+      }
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "cars_2",
@@ -6210,7 +7089,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "srs_2",
@@ -6472,6 +7353,8 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
   }
 ]

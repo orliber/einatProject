@@ -1,0 +1,6 @@
+.ados-area { gap: 6px; }
+.ados-item { display: flex; flex-direction: column; gap: 2px; }
+.ados-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ados-pick > label { min-width: 11em; }
+.ados-sentence { margin: 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--line); color: var(--ink-soft); }
+.ados-pick > select { width: 17em; max-width: 100%; }

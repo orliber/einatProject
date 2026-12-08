@@ -6,6 +6,8 @@ import type { Age } from "../ipc/generated/Age";
 import type { Band } from "../ipc/generated/Band";
 import type { Measure } from "../ipc/generated/Measure";
 import type { ScoreScale } from "../ipc/generated/ScoreScale";
+import type { Rater } from "../ipc/generated/Rater";
+import type { Validity } from "../ipc/generated/Validity";
 import { ageWords } from "./AgeField";
 import { PROFILE_SCALES, ScoreChart } from "./ScoreChart";
 import { ErrorLine, Spinner } from "./ui";
@@ -99,6 +101,8 @@ type Draft = {
   module: string;
   cutoff: string;
   notes: string;
+  rater: Rater | "";
+  validity: Validity | "";
   initialEntries: string;
 };
 
@@ -159,12 +163,15 @@ export function ScoresView(props: {
   const [module, setModule] = useState(draft?.module ?? props.sheet?.module ?? "");
   const [cutoff, setCutoff] = useState(draft?.cutoff ?? (props.sheet?.cutoff != null ? String(props.sheet.cutoff) : ""));
   const [notes, setNotes] = useState(draft?.notes ?? props.sheet?.notes ?? "");
+  // D-224: who filled a questionnaire in, and what its validity scales say.
+  const [rater, setRater] = useState<Rater | "">(draft?.rater ?? props.sheet?.rater ?? "");
+  const [validity, setValidity] = useState<Validity | "">(draft?.validity ?? props.sheet?.validity ?? "");
   const [preview, setPreview] = useState<{ text: string; error: string | null }>({ text: "", error: null });
   const [saving, setSaving] = useState(false);
   /** Saved: nothing here is unsaved any more, even before the view closes. */
   const [done, setDone] = useState(false);
   // Everything she can type: the scores, their notes, the module, the cut-off and the notes.
-  const [initialEntries] = useState(() => draft?.initialEntries ?? JSON.stringify([entries, module, cutoff, notes]));
+  const [initialEntries] = useState(() => draft?.initialEntries ?? JSON.stringify([entries, module, cutoff, notes, rater, validity]));
   const [error, setError] = useState<string | null>(null);
   const [pasted, setPasted] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -213,8 +220,12 @@ export function ScoresView(props: {
       const v = e ? parse(e.value) : null;
       return v === null ? [] : [{ measure: m.key, value: v, note: e?.note.trim() ?? "" }];
     });
-    return { instrument: instrument.key, module: module.trim(), cutoff: parse(cutoff), entries: list, notes: notes.trim() };
-  }, [instrument, entries, module, cutoff, notes]);
+    return {
+      instrument: instrument.key, module: module.trim(), cutoff: parse(cutoff), entries: list, notes: notes.trim(),
+      ...(instrument.raters && rater ? { rater } : {}),
+      ...(instrument.validity_scales && validity ? { validity } : {}),
+    };
+  }, [instrument, entries, module, cutoff, notes, rater, validity]);
 
   useEffect(() => {
     if (!sheet || sheet.entries.length === 0) return;
@@ -231,12 +242,12 @@ export function ScoresView(props: {
     };
   }, [sheet, props.caseId]);
 
-  const dirty = !saving && !done && JSON.stringify([entries, module, cutoff, notes]) !== initialEntries;
+  const dirty = !saving && !done && JSON.stringify([entries, module, cutoff, notes, rater, validity]) !== initialEntries;
   // Unsaved scores wait in memory while she is on another stage (see `drafts`).
   useEffect(() => {
-    if (dirty) drafts.set(props.caseId, { inputId, key, entries, module, cutoff, notes, initialEntries });
+    if (dirty) drafts.set(props.caseId, { inputId, key, entries, module, cutoff, notes, rater, validity, initialEntries });
     else drafts.delete(props.caseId);
-  }, [dirty, props.caseId, inputId, key, entries, module, cutoff, notes, initialEntries]);
+  }, [dirty, props.caseId, inputId, key, entries, module, cutoff, notes, rater, validity, initialEntries]);
 
   const ageMonths = props.age ? props.age.years * 12 + props.age.months : null;
   const outOfAge =
@@ -430,6 +441,31 @@ export function ScoresView(props: {
                       onChange={(e) => setCutoff(e.target.value)} />
                     {cutoffBad && <span id="ados-cutoff-err" className="score-err">רק מספר</span>}
                   </div>
+                </div>
+              )}
+
+              {instrument && (instrument.raters || instrument.validity_scales) && (
+                <div className="row ados-row">
+                  {instrument.raters && (
+                    <div className="field">
+                      <label htmlFor="score-rater">מי מילא</label>
+                      <select id="score-rater" className="input" value={rater} onChange={(e) => setRater(e.target.value as Rater | "")}>
+                        <option value="">לא צוין</option>
+                        <option value="parent">ההורים</option>
+                        <option value="teacher">הצוות החינוכי</option>
+                      </select>
+                    </div>
+                  )}
+                  {instrument.validity_scales && (
+                    <div className="field">
+                      <label htmlFor="score-validity">מדדי התקפות (מדף הציינון)</label>
+                      <select id="score-validity" className="input" value={validity} onChange={(e) => setValidity(e.target.value as Validity | "")}>
+                        <option value="">לא צוין</option>
+                        <option value="valid">בטווח המקובל</option>
+                        <option value="doubtful">חורגים מהטווח</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
