@@ -1267,6 +1267,40 @@ describe("report page fixes (walkthrough of the report stage)", () => {
     expect(await within(first).findByRole("textbox", { name: /מה לכתוב בסעיף/ })).toHaveValue("נקודה בדויה ראשונה\nנקודה בדויה שנייה");
   });
 
+  it("“ביטול” and Escape in her own empty section fold the points box to one line, and keep her points", async () => {
+    let key: string | null = null;
+    const { calls, page, user } = await openReport((d) => {
+      key ??= firstFocus(d.sections);
+      const own = d.sections.find((x) => x.key === key);
+      if (!own) throw new Error("no section to write");
+      own.mode = "self";
+    });
+    const sec = page.querySelector<HTMLElement>(`#sec-${key}`);
+    if (!sec) throw new Error("no own section");
+    await user.click(within(sec).getByRole("heading", { level: 3 }));
+    const box = await within(sec).findByRole("textbox", { name: /הנקודות שלך לסעיף/ });
+    // Empty, "ביטול" still does something she can see: the box folds to one line.
+    await user.click(within(sec).getByRole("button", { name: "ביטול" }));
+    await waitFor(() => expect(within(sec).queryByRole("textbox", { name: /הנקודות שלך לסעיף/ })).toBeNull());
+    expect(box.isConnected).toBe(false);
+    const reopen = within(sec).getByRole("button", { name: "✦ לנסח מהנקודות" });
+    await waitFor(() => expect(reopen).toHaveFocus());
+    expect(within(sec).getByRole("button", { name: "לכתוב בעצמי" })).toBeInTheDocument();
+    // Opened again, typed in, and Escape: folded, and the points are there the next time.
+    await user.click(reopen);
+    const again = await within(sec).findByRole("textbox", { name: /הנקודות שלך לסעיף/ });
+    await user.type(again, "נקודה בדויה{Enter}עוד נקודה");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(within(sec).queryByRole("textbox", { name: /הנקודות שלך לסעיף/ })).toBeNull());
+    await user.click(within(sec).getByRole("button", { name: "✦ לנסח מהנקודות" }));
+    expect(await within(sec).findByRole("textbox", { name: /הנקודות שלך לסעיף/ })).toHaveValue("נקודה בדויה\nעוד נקודה");
+    // "לכתוב בעצמי" from the folded line opens her own paragraph.
+    await user.keyboard("{Escape}");
+    await user.click(await within(sec).findByRole("button", { name: "לכתוב בעצמי" }));
+    expect(await within(sec).findByRole("button", { name: "ביטול" })).toBeInTheDocument();
+    expect(calls.some((c) => c.cmd === "prepare_section")).toBe(false);
+  });
+
   it("the summary's own button asks before drafting while her diagnoses are not approved", async () => {
     const { page, user, calls } = await openReport();
     const summary = page.querySelector<HTMLElement>("#sec-summary");

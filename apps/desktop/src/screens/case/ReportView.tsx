@@ -403,6 +403,20 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
   /** No material is linked to it (D-210): the AI words it from her points only. */
   const unfed = !mine && s.sortable && s.source_count === 0;
   const [asking, setAsking] = useState(false);
+  /** Her own empty section opens with the points box; "ביטול" or Escape folds it to one line
+   *  (the box has nothing else to return to). Leaving the section opens it again next time. */
+  const [pointsFolded, setPointsFolded] = useState(false);
+  const pointsOpenBtn = useRef<HTMLButtonElement>(null);
+  const foldBack = useRef(false);
+  useEffect(() => {
+    if (!focused) setPointsFolded(false);
+  }, [focused]);
+  useEffect(() => {
+    if (pointsFolded && foldBack.current) {
+      foldBack.current = false;
+      pointsOpenBtn.current?.focus();
+    }
+  }, [pointsFolded]);
   const busy = preparing || job !== undefined;
   /** D-163: a closing section drafted from its own button before what it is written from is
    *  approved: asked first, as the strip asks ("להמשיך בכל זאת"). */
@@ -762,7 +776,16 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
         const style = wish.slice(0, Math.max(0, wish.length - typed.length)).trim();
         void write(style ? `${typed}\n\n${style}` : typed, undefined, true);
       }}
-      onCancel={() => { setAsking(false); heading.current?.focus(); }}
+      onCancel={() => {
+        // In her own empty section the box is the section's resting state: it folds to one line.
+        if (mine && empty && !asking) {
+          foldBack.current = true;
+          setPointsFolded(true);
+          return;
+        }
+        setAsking(false);
+        heading.current?.focus();
+      }}
       // Folded by Escape or "ביטול", or the section left: what she typed is there when it opens again.
       onGone={(left, changed) => { if (changed) setPoints(left.text); }} />
   );
@@ -908,7 +931,16 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
       {focused && !job && <SectionNotesFold notes={s.notes} ai={ai} />}
 
       {empty && !job && !editing && !preparing && (
-        mine && focused ? (
+        mine && focused && pointsFolded ? (
+          <div className="a4-brief">
+            <div className="row wrap-row a4-brief-row a4-brief-closed">
+              <button ref={pointsOpenBtn} type="button" className="btn btn-primary" disabled={busy} onClick={() => setPointsFolded(false)}>✦ לנסח מהנקודות</button>
+              <button type="button" className="btn" onClick={() => edit(null, "", "end")}>לכתוב בעצמי</button>
+              <span className="grow" />
+              <button type="button" className="link-small" onClick={openGuide}>דוגמאות מהדוחות שלך ←</button>
+            </div>
+          </div>
+        ) : mine && focused ? (
           <div className="a4-brief">
             {pointsBox("הנקודות שלך לסעיף", `כתבי בנקודות מה חשוב. רק הנקודות יוצאות, ו-${ai} מנסח מהן בסגנון שלך, בלי להוסיף עובדות.`)}
             <div className="row a4-brief-row">
