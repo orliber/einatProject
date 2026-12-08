@@ -227,8 +227,8 @@ describe("the finish page", () => {
 
   it("every kind of note the core keeps has its own plain title, with no English in it but DSM", () => {
     const titles = Object.values(NOTE_TITLE);
-    expect(titles).toHaveLength(19);
-    expect(new Set(titles).size).toBe(19);
+    expect(titles).toHaveLength(21);
+    expect(new Set(titles).size).toBe(21);
     for (const t of titles) expect(t.replace("DSM", "")).not.toMatch(/[A-Za-z–—]/);
     expect(NOTE_TITLE.score_mismatch).toBe("מספר שלא תואם את טבלת הציונים");
     expect(NOTE_TITLE.name_in_answer).toBe("שם שנשאר בטקסט");

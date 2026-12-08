@@ -52,6 +52,9 @@ import type { ParagraphView } from "./generated/ParagraphView";
 import type { SimilarParagraph } from "./generated/SimilarParagraph";
 import type { LibraryLine } from "./generated/LibraryLine";
 import type { SectionLibrary } from "./generated/SectionLibrary";
+import type { DsmOutcome } from "./generated/DsmOutcome";
+import type { AdosChoice } from "./generated/AdosChoice";
+import type { AdosItem } from "./generated/AdosItem";
 import type { SimilarReport } from "./generated/SimilarReport";
 import type { FitMonth } from "./generated/FitMonth";
 import type { Role } from "./generated/Role";
@@ -256,6 +259,12 @@ export const ipc = {
   setLetterLeftOut: (caseId: string, ids: string[] | null) => run("set_letter_left_out", { caseId, ids }),
   /** The DSM-5 severity she set (round 43): a level 1–3 for each domain, `null` for none. */
   setDsmSeverity: (caseId: string, social: number | null, restricted: number | null) => run("set_dsm_severity", { caseId, social, restricted }),
+  /** What she decided about the DSM-5 criteria (D-221); null: not set. */
+  setDsmOutcome: (caseId: string, outcome: DsmOutcome | null) => run("set_dsm_outcome", { caseId, outcome }),
+  /** The ADOS-2 items with their endings, worded for the case's child (D-222); local. */
+  adosItems: (caseId: string) => call("ados_items", { caseId }),
+  /** Her ADOS choices into the communication section, as her own paragraphs (D-222). */
+  addAdosParagraphs: (caseId: string, choices: AdosChoice[]) => call("add_ados_paragraphs", { caseId, choices }),
   /** Into the recycle bin (D-023); restorable for 30 days. */
   deleteCase: (caseId: string) => run("delete_case", { caseId }),
   listTrash: () => call("list_trash"),
@@ -555,6 +564,9 @@ export type {
   SimilarParagraph,
   LibraryLine,
   SectionLibrary,
+  DsmOutcome,
+  AdosChoice,
+  AdosItem,
   SimilarReport,
   StyleAnalysisResult,
   StyleImportPreview,

@@ -39,7 +39,8 @@ const COGNITIVE_TOTALS: [(&str, &str); 5] = [
     ("bayley_4", "cognitive"),
     ("mullen", "elc"),
 ];
-const ADAPTIVE_TOTALS: [(&str, &str); 2] = [("abas_3", "gac"), ("vineland_3", "abc")];
+const ADAPTIVE_TOTALS: [(&str, &str); 3] =
+    [("abas_3", "gac"), ("abas_2", "gac"), ("vineland_3", "abc")];
 
 /// One pattern: a fixed key, and its name in words for the request and the screen.
 #[derive(Debug, Clone, PartialEq, Eq)]

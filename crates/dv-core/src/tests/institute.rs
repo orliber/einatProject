@@ -21,6 +21,7 @@ fn her_dsm_severity_goes_out_as_she_set_it_and_another_level_gets_a_note() {
         &case,
         CaseMeta {
             dsm_severity: None,
+            dsm_outcome: None,
             ..meta
         },
     )
@@ -182,4 +183,113 @@ fn the_letter_is_written_from_the_recommendations_she_did_not_unmark() {
     core.send_section(&p.approval_id.unwrap()).unwrap();
     let sent = fake.sent.lock().unwrap().clone();
     assert!(sent.last().unwrap().contains("ריפוי בעיסוק"));
+}
+
+/// D-221: her decision about the criteria goes out in fixed words with the DSM section, a
+/// level goes only with criteria that are met, and a paragraph that says the opposite gets
+/// a note.
+#[test]
+fn her_dsm_outcome_is_kept_and_a_paragraph_against_it_gets_a_note() {
+    let (_dir, mut core, case) = setup(None);
+    assert!(core.case_detail(&case).unwrap().meta.dsm_outcome.is_none());
+    core.set_dsm_outcome(&case, Some(dv_domain::DsmOutcome::NotMet))
+        .unwrap();
+    assert_eq!(
+        core.case_detail(&case).unwrap().meta.dsm_outcome,
+        Some(dv_domain::DsmOutcome::NotMet)
+    );
+    core.add_own_paragraph(
+        &case,
+        "dsm",
+        "לאור כל זאת, אלון עונה על הקריטריונים להפרעה בספקטרום האוטיסטי.",
+    )
+    .unwrap();
+    let detail = core.case_detail(&case).unwrap();
+    let dsm = detail.sections.iter().find(|s| s.key == "dsm").unwrap();
+    assert!(
+        dsm.paragraphs[0]
+            .notes
+            .iter()
+            .any(|n| n.kind == crate::NoteKind::DsmOutcome),
+        "{:?}",
+        dsm.paragraphs[0].notes
+    );
+    core.set_dsm_outcome(&case, Some(dv_domain::DsmOutcome::Met))
+        .unwrap();
+    let detail = core.case_detail(&case).unwrap();
+    let dsm = detail.sections.iter().find(|s| s.key == "dsm").unwrap();
+    assert!(dsm.paragraphs[0]
+        .notes
+        .iter()
+        .all(|n| n.kind != crate::NoteKind::DsmOutcome));
+    core.set_dsm_outcome(&case, None).unwrap();
+    assert!(core.case_detail(&case).unwrap().meta.dsm_outcome.is_none());
+}
+
+/// D-219: a score in the summary that is not the body's gets a note, also in a paragraph she
+/// wrote herself and approved; so does any other number the body does not hold.
+#[test]
+fn a_summary_number_that_is_not_the_bodys_gets_a_note() {
+    let (_dir, mut core, case) = setup(None);
+    core.add_own_paragraph(
+        &case,
+        "cognitive",
+        "במבחן WPPSI-III המדד המילולי (VIQ) נמצא בטווח הממוצע הנמוך (83), והמדד הביצועי (PIQ) בטווח הממוצע הגבוה (111).",
+    )
+    .unwrap();
+    core.add_own_paragraph(
+        &case,
+        "summary",
+        "במבחן WPPSI-III המדד המילולי (VIQ) 89 והמדד הביצועי (PIQ) 111. נערכו 4 מפגשים.",
+    )
+    .unwrap();
+    let detail = core.case_detail(&case).unwrap();
+    let summary = detail.sections.iter().find(|s| s.key == "summary").unwrap();
+    let lines: Vec<&str> = summary.paragraphs[0]
+        .notes
+        .iter()
+        .filter(|n| n.kind == crate::NoteKind::SummaryNumber)
+        .map(|n| n.text.as_str())
+        .collect();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(
+        lines[0].contains("89") && lines[0].contains("83"),
+        "{lines:?}"
+    );
+    assert!(lines[1].contains("המספר 4"), "{lines:?}");
+}
+
+/// D-222: her ADOS choices become her own approved paragraphs of the communication section,
+/// under the parts' sub-headings, with the place for her example; and the fixed sentences
+/// teach the case no new name.
+#[test]
+fn her_ados_choices_become_her_own_paragraphs_under_their_subheadings() {
+    let (_dir, mut core, case) = setup(None);
+    let people_before = core.case_detail(&case).unwrap().identities.len();
+    let items = core.ados_items(&case).unwrap();
+    assert!(items.len() >= 10);
+    // Every item at its last ending: the widest wording there is.
+    let choices: Vec<dv_domain::AdosChoice> = items
+        .iter()
+        .map(|i| dv_domain::AdosChoice {
+            item: i.key.clone(),
+            option: i.options.last().unwrap().key.clone(),
+        })
+        .collect();
+    assert_eq!(core.add_ados_paragraphs(&case, &choices).unwrap(), 3);
+    let detail = core.case_detail(&case).unwrap();
+    assert_eq!(detail.identities.len(), people_before);
+    let section = detail
+        .sections
+        .iter()
+        .find(|s| s.key == "communication")
+        .unwrap();
+    let texts: Vec<&str> = section.paragraphs.iter().map(|p| p.text.as_str()).collect();
+    assert_eq!(texts.len(), 3);
+    assert!(texts[0].starts_with("שפה ותקשורת\n"), "{}", texts[0]);
+    assert!(texts[1].starts_with("אינטראקציה חברתית הדדית\n"));
+    assert!(texts[2].starts_with("משחק והתנהגויות סטריאוטיפיות\n"));
+    assert!(texts.iter().all(|t| t.contains("[חסר: דוגמה מהחדר]")));
+    assert!(texts[2].contains("[חסר: התחום]"));
+    assert!(core.add_ados_paragraphs(&case, &[]).is_err());
 }

@@ -2193,6 +2193,15 @@ fn fixed_prompt_text_never_collides_with_a_childs_name() {
         )
         .0,
     );
+    // Her decision about the DSM criteria (D-221): fixed words beside the DSM section's guide.
+    for text in [
+        dv_domain::dsm::OUTCOME_MET,
+        dv_domain::dsm::OUTCOME_NOT_MET,
+        dv_domain::dsm::OUTCOME_SUSPECTED,
+        dv_domain::dsm::UNSET_REQUEST,
+    ] {
+        body.push(Value::String(text.to_owned()));
+    }
     // The style profile (D-043): both requests' rules, frames and schemas, and the words the
     // profile is framed with in every drafting request.
     for rules in dv_ai::style::FIXED_TEXTS

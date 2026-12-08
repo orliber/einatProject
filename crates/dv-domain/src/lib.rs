@@ -3,6 +3,7 @@
 //! Pure data and rules: no I/O, no crypto. Every type that crosses the IPC boundary
 //! derives [`ts_rs::TS`] so the UI gets the same shapes.
 
+pub mod ados;
 pub mod clinic;
 pub mod compare;
 pub mod consistency;
@@ -17,10 +18,15 @@ pub mod relative;
 pub mod report;
 pub mod routing;
 pub mod scores;
+pub mod summary;
 
+pub use ados::{ados_items, ados_paragraphs, AdosChoice, AdosItem, AdosOption};
 pub use compare::{compare, comparison_text, ComparisonRow};
 pub use consistency::{check_age, check_gender, check_grade, check_recommendations};
-pub use dsm::{check_dsm_severity, level_words, severity_request, DsmSeverity};
+pub use dsm::{
+    check_dsm_outcome, check_dsm_severity, dsm_request, level_words, severity_request, DsmOutcome,
+    DsmSeverity,
+};
 pub use identity::{
     assign_tag, FoundName, Identity, IdentityInput, IdentitySource, Role, PRACTITIONER_TAG,
 };
@@ -50,6 +56,7 @@ pub use scores::{
     ScoreMention, ScoreNoteKind, ScoreProfile, ScoreRow, ScoreSheet, SheetHabits, TaggedScore,
     GENERAL_CASE,
 };
+pub use summary::{body_scores, check_summary_scores, check_summary_scores_with};
 
 #[derive(Debug, thiserror::Error)]
 pub enum DomainError {

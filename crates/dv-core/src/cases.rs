@@ -42,6 +42,7 @@ impl Core {
         // A case's own guide lines are written in it, one section at a time.
         meta.guides = None;
         meta.dsm_severity = None;
+        meta.dsm_outcome = None;
         meta.letter_left_out = None;
         let v = self.vault_mut()?;
         let id = v.create_case(&meta)?;
@@ -81,6 +82,7 @@ impl Core {
             template: None,
             guides: None,
             dsm_severity: None,
+            dsm_outcome: None,
             letter_left_out: None,
         };
         let id = self.create_case(
@@ -115,6 +117,7 @@ impl Core {
         meta.template = kept.template;
         meta.guides = kept.guides;
         meta.dsm_severity = kept.dsm_severity;
+        meta.dsm_outcome = kept.dsm_outcome;
         meta.letter_left_out = kept.letter_left_out;
         self.vault_mut()?.update_case_meta(case_id, &meta)?;
         self.forget_pending(case_id);
@@ -164,6 +167,19 @@ impl Core {
         let v = self.vault_ref()?;
         let mut meta = v.case_meta(case_id)?;
         meta.dsm_severity = severity.is_set().then_some(severity);
+        self.vault_mut()?.update_case_meta(case_id, &meta)?;
+        self.forget_pending(case_id);
+        Ok(())
+    }
+
+    /// What she decided about the DSM-5 criteria for the case (D-221); `None`: not set.
+    pub fn set_dsm_outcome(
+        &mut self,
+        case_id: &str,
+        outcome: Option<dv_domain::DsmOutcome>,
+    ) -> Result<(), CoreError> {
+        let mut meta = self.vault_ref()?.case_meta(case_id)?;
+        meta.dsm_outcome = outcome;
         self.vault_mut()?.update_case_meta(case_id, &meta)?;
         self.forget_pending(case_id);
         Ok(())

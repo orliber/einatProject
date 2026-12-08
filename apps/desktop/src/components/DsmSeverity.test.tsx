@@ -38,4 +38,31 @@ describe("DsmSeverityPanel", () => {
     expect(calls).toContainEqual(["set_dsm_severity", { caseId: "c1", social: 2, restricted: 1 }]);
     expect(screen.getAllByRole("option", { name: "דרגה 3: נדרשת תמיכה משמעותית מאוד" })).toHaveLength(2);
   });
+
+  it("keeps her decision about the criteria, and shows the levels only where a level is written", async () => {
+    const calls: [string, unknown][] = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      return null;
+    });
+    const saved = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <AppContext.Provider value={api()}>
+        <DsmSeverityPanel caseId="c1" onSaved={saved} />
+      </AppContext.Provider>,
+    );
+    const outcome = screen.getByLabelText("ההכרעה, כפי שקבעת");
+    expect(outcome).toHaveValue("");
+    await user.selectOptions(outcome, "not_met");
+    expect(calls).toContainEqual(["set_dsm_outcome", { caseId: "c1", outcome: "not_met" }]);
+    rerender(
+      <AppContext.Provider value={api()}>
+        <DsmSeverityPanel caseId="c1" outcome="not_met" onSaved={saved} />
+      </AppContext.Provider>,
+    );
+    expect(screen.queryByLabelText("תקשורת חברתית ואינטראקציה חברתית")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("ההכרעה, כפי שקבעת"), "");
+    expect(calls).toContainEqual(["set_dsm_outcome", { caseId: "c1", outcome: null }]);
+  });
 });

@@ -57,6 +57,35 @@ pub(crate) async fn set_dsm_severity(
     .await
 }
 
+/// What she decided about the DSM-5 criteria (D-221): met, not met, a suspicion, or none.
+#[tauri::command]
+pub(crate) async fn set_dsm_outcome(
+    state: tauri::State<'_, AppState>,
+    case_id: String,
+    outcome: Option<dv_domain::DsmOutcome>,
+) -> Res<()> {
+    with_core(&state, move |c| c.set_dsm_outcome(&case_id, outcome)).await
+}
+
+/// The ADOS-2 items and their endings (D-222), worded for the case's child.
+#[tauri::command]
+pub(crate) async fn ados_items(
+    state: tauri::State<'_, AppState>,
+    case_id: String,
+) -> Res<Vec<dv_domain::AdosItem>> {
+    with_core(&state, move |c| c.ados_items(&case_id)).await
+}
+
+/// Her ADOS choices into the communication section, as her own paragraphs (D-222).
+#[tauri::command]
+pub(crate) async fn add_ados_paragraphs(
+    state: tauri::State<'_, AppState>,
+    case_id: String,
+    choices: Vec<dv_domain::AdosChoice>,
+) -> Res<u32> {
+    with_core(&state, move |c| c.add_ados_paragraphs(&case_id, &choices)).await
+}
+
 /// The approved recommendations the letters are written from (round 44); `None`: all.
 #[tauri::command]
 pub(crate) async fn set_letter_left_out(

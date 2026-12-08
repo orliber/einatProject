@@ -3,4 +3,4 @@
 /**
  * What a note under a paragraph is about. Fixed words over IPC; the page words each kind.
  */
-export type NoteKind = "score_mismatch" | "band_word" | "percentile" | "cutoff" | "age" | "gender" | "grade" | "recommendation_basis" | "dsm_severity" | "term" | "interpretation" | "number_not_in_sources" | "name_in_answer" | "past_report_overlap" | "no_source" | "verify_contradicted" | "verify_unsupported" | "verify_partial" | "polish";
+export type NoteKind = "score_mismatch" | "band_word" | "percentile" | "cutoff" | "age" | "gender" | "grade" | "recommendation_basis" | "dsm_severity" | "dsm_outcome" | "summary_number" | "term" | "interpretation" | "number_not_in_sources" | "name_in_answer" | "past_report_overlap" | "no_source" | "verify_contradicted" | "verify_unsupported" | "verify_partial" | "polish";

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ados-items"
+description = "Enables the ados_items command without any pre-configured scope."
+commands.allow = ["ados_items"]
+
+[[permission]]
+identifier = "deny-ados-items"
+description = "Denies the ados_items command without any pre-configured scope."
+commands.deny = ["ados_items"]

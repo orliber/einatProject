@@ -219,6 +219,32 @@ fn srs_bands() -> Vec<Band> {
     ]
 }
 
+/// ABAS-II descriptive classifications for the GAC and the three domains (mean 100, SD 15):
+/// 70 and below, 71–79, 80–89, 90–109, 110–119, 120–129, 130 and up (D-220, pending her
+/// approval). Unlike the Wechsler table, 70 is in the lowest range and 71–79 is "גבולי".
+fn abas2_bands() -> Vec<Band> {
+    vec![
+        band(130.0, 160.0, "גבוה מאוד", 0),
+        band(120.0, 129.0, "גבוה", 0),
+        band(110.0, 119.0, "מעל הממוצע", 0),
+        band(90.0, 109.0, "ממוצע", 0),
+        band(80.0, 89.0, "מתחת לממוצע", 1),
+        band(71.0, 79.0, "גבולי", 2),
+        band(40.0, 70.0, "נמוך מאוד", 3),
+    ]
+}
+
+/// Conners Early Childhood T-scores (mean 50, SD 10): 60–64 high average, 65–69 elevated,
+/// 70 and up very elevated (D-220, pending her approval).
+fn conners_bands() -> Vec<Band> {
+    vec![
+        band(20.0, 59.0, "בטווח התקין", 0),
+        band(60.0, 64.0, "ממוצע גבוה", 1),
+        band(65.0, 69.0, "מוגבר", 2),
+        band(70.0, 100.0, "מוגבר מאוד", 3),
+    ]
+}
+
 /// A measure with other names it goes by in reports.
 fn with_aliases(mut x: Measure, aliases: &[&str]) -> Measure {
     x.aliases = aliases.iter().map(|a| (*a).to_owned()).collect();
@@ -304,6 +330,34 @@ fn build_table() -> Vec<Instrument> {
         let mut x = m(k, n, "", "סולמות רחבים", TConcern);
         x.bands = cbcl_broad_bands();
         cbcl.push(x);
+    }
+    // The school-age form (6–18): its own eight syndrome scales, the same thresholds (D-220).
+    let mut cbcl_school: Vec<Measure> = [
+        ("anxious_depressed", "חרדה/דיכאון"),
+        ("withdrawn_depressed", "הסתגרות/דיכאון"),
+        ("somatic", "תלונות סומטיות"),
+        ("social_problems", "בעיות חברתיות"),
+        ("thought_problems", "בעיות חשיבה"),
+        ("attention", "בעיות קשב"),
+        ("rule_breaking", "התנהגות מפרת כללים"),
+        ("aggressive", "התנהגות תוקפנית"),
+    ]
+    .iter()
+    .map(|(k, n)| {
+        let mut x = m(k, n, "", "סולמות תסמונת", TConcern);
+        x.min = 50.0;
+        x.bands = cbcl_syndrome_bands();
+        x
+    })
+    .collect();
+    for (k, n) in [
+        ("internalizing", "מופנם (Internalizing)"),
+        ("externalizing", "מוחצן (Externalizing)"),
+        ("total", "ציון כולל"),
+    ] {
+        let mut x = m(k, n, "", "סולמות רחבים", TConcern);
+        x.bands = cbcl_broad_bands();
+        cbcl_school.push(x);
     }
 
     vec![
@@ -458,6 +512,23 @@ fn build_table() -> Vec<Instrument> {
             ],
         },
         Instrument {
+            key: "abas_2".into(),
+            name: "ABAS-II".into(),
+            description_he: "סולם התנהגות מסתגלת, מהדורה שנייה (דיווח הורים או צוות המסגרת)".into(),
+            scale_note_he: "הציון המסתגל הכללי ושלושת התחומים הם ציוני תקן (ממוצע 100, סטיית תקן 15).".into(),
+            min_age_months: 0,
+            max_age_months: 1079,
+            measures: [
+                ("gac", "ציון מסתגל כללי", "GAC"),
+                ("conceptual", "מושגי", "CON"),
+                ("social", "חברתי", "SOC"),
+                ("practical", "מעשי", "PRA"),
+            ]
+            .iter()
+            .map(|(k, n, a)| with_table(m(k, n, a, "מדדים", Standard), 40.0, 160.0, abas2_bands()))
+            .collect(),
+        },
+        Instrument {
             key: "asrs".into(),
             name: "ASRS".into(),
             description_he: "סולם דירוג לספקטרום האוטיסטי (הורים / גננת)".into(),
@@ -503,6 +574,35 @@ fn build_table() -> Vec<Instrument> {
             // A report may call it a score; that name never goes out in a table ("ציון" is
             // also a name).
             .map(|x| if x.key == "gec" { with_aliases(x, &["ציון ניהולי כללי"]) } else { x })
+            .collect(),
+        },
+        Instrument {
+            key: "cbcl_6_18".into(),
+            name: "CBCL 6–18 (אכנבך)".into(),
+            description_he: "רשימת התנהגויות לילד בגיל בית הספר, דיווח הורים".into(),
+            scale_note_he: "ציוני T. בסולמות התסמונת: 65–69 גבולי, 70 ומעלה קליני. בסולמות הרחבים: 60–63 גבולי, 64 ומעלה קליני.".into(),
+            min_age_months: 72,
+            max_age_months: 227,
+            measures: cbcl_school,
+        },
+        Instrument {
+            key: "conners_ec".into(),
+            name: "Conners EC".into(),
+            description_he: "סולמות קונרס לגיל הרך, סולמות ההתנהגות (דיווח הורים או צוות המסגרת)".into(),
+            scale_note_he: "ציוני T (ממוצע 50, סטיית תקן 10): עד 59 בטווח התקין, 60 עד 64 ממוצע גבוה, 65 עד 69 מוגבר, 70 ומעלה מוגבר מאוד.".into(),
+            min_age_months: 24,
+            max_age_months: 83,
+            measures: [
+                ("inattention_hyperactivity", "חוסר קשב והיפראקטיביות", "IN/HY"),
+                ("defiant_aggressive", "התנהגות מתנגדת ותוקפנית", "DA"),
+                ("social_atypical", "תפקוד חברתי והתנהגות לא טיפוסית", "SF/AB"),
+                ("anxiety", "חרדה", "AN"),
+                ("mood_affect", "מצב רוח ואפקט", "MA"),
+                ("physical", "תסמינים גופניים", "PS"),
+                ("global_index", "מדד כללי", "GI"),
+            ]
+            .iter()
+            .map(|(k, n, a)| with_table(m(k, n, a, "סולמות", TConcern), 20.0, 100.0, conners_bands()))
             .collect(),
         },
         Instrument {
@@ -574,6 +674,20 @@ fn build_table() -> Vec<Instrument> {
                 m("total", "ציון כולל", "Total", "ציונים", RawCutoff),
                 m("comparison", "ציון השוואה", "CSS", "ציונים", Comparison),
             ],
+        },
+        Instrument {
+            key: "asd_peds".into(),
+            name: "ASD-PEDS".into(),
+            description_he: "תצפית קצרה לפעוטות בשאלת הספקטרום האוטיסטי".into(),
+            scale_note_he: "הציון הכולל מושווה לערך הסף שהמאבחנת רושמת מהמדריך.".into(),
+            min_age_months: 14,
+            max_age_months: 48,
+            measures: vec![with_table(
+                m("total", "ציון כולל", "Total", "ציונים", RawCutoff),
+                7.0,
+                28.0,
+                Vec::new(),
+            )],
         },
         Instrument {
             key: "cars_2".into(),
@@ -714,7 +828,7 @@ pub struct ScoreSheet {
     pub basis: Option<RelativeBasis>,
 }
 
-fn fmt_value(v: f64) -> String {
+pub(crate) fn fmt_value(v: f64) -> String {
     if (v - v.round()).abs() < 1e-9 {
         format!("{v:.0}")
     } else {
@@ -806,7 +920,7 @@ fn entries_of(sheet: &ScoreSheet) -> Option<Checked<'_>> {
 }
 
 /// "מנת משכל כללית (FSIQ)".
-fn measure_label(measure: &Measure) -> String {
+pub(crate) fn measure_label(measure: &Measure) -> String {
     if measure.abbr.is_empty() {
         measure.name_he.clone()
     } else {

@@ -86,6 +86,132 @@ pub fn severity_request(severity: Option<&DsmSeverity>) -> String {
         .unwrap_or_else(|| UNSET_REQUEST.to_owned())
 }
 
+/// What she decided about the DSM-5 criteria for autism spectrum disorder (D-221). Her
+/// decision, never the AI's: about a third of her reports rule the diagnosis out or stay at a
+/// suspicion, and those are written in the same structure with the other ending.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum DsmOutcome {
+    /// The criteria are met.
+    Met,
+    /// The criteria are not met.
+    NotMet,
+    /// No decision yet: a suspicion that stays open.
+    Suspected,
+}
+
+/// The fixed words for the DSM section's request when the criteria are met.
+pub const OUTCOME_MET: &str = "ההכרעה של המאבחנת: הקריטריונים של DSM-5 להפרעה בספקטרום האוטיסטי מתקיימים. לכתוב את הסעיף כקביעה, בלי לגדר אותה ובלי לשנות אותה.";
+
+/// The fixed words when the criteria are not met: the same structure, criterion by criterion,
+/// with the finding that shows each one is not met, and a closing sentence.
+pub const OUTCOME_NOT_MET: &str = "ההכרעה של המאבחנת: הקריטריונים של DSM-5 להפרעה בספקטרום האוטיסטי אינם מתקיימים. לכתוב את הסעיף באותו מבנה, קריטריון אחר קריטריון: שם הקריטריון, ואחריו הממצא מהסעיפים המאושרים שמראה שהוא אינו מתקיים (היכולת שנצפתה). קושי שנצפה נכתב יחד עם הגורם האחר שהסעיפים המאושרים מייחסים לו (קשב, שפה, חרדה, ויסות), ורק אם הייחוס כתוב שם. כשקריטריונים A ו-B אינם מתקיימים, קריטריונים C ו-D אינם רלוונטיים: לכתוב זאת במשפט אחד. הפתיח והמשפט המסיים אומרים במפורש שהקריטריונים אינם מתקיימים. כשבסעיפים המאושרים מתוארים קשיי תקשורת משניים או צורך במעקב, המשפט המסיים מזכיר אותם כפי שנכתבו שם. לא לכתוב רמת חומרה, ולא לגדר את ההכרעה.";
+
+/// The fixed words when she leaves a suspicion open.
+pub const OUTCOME_SUSPECTED: &str = "ההכרעה של המאבחנת: בשלב זה לא נקבעת אבחנה של הפרעה בספקטרום האוטיסטי, ונשאר חשד. לכתוב אילו קריטריונים נתמכים בממצאים של הסעיפים המאושרים ואילו עדיין אינם ברורים, בלשון \"חשד ל\" ולא כקביעה. המשפט המסיים אומר מה נדרש כדי להכריע (מעקב, הרחבת האבחון), רק כפי שעולה מהסעיפים המאושרים. לא לכתוב שהקריטריונים מתקיימים, ולא לכתוב רמת חומרה.";
+
+impl DsmOutcome {
+    /// The fixed words that go with the DSM section's request.
+    #[must_use]
+    pub fn request_text(self) -> &'static str {
+        match self {
+            Self::Met => OUTCOME_MET,
+            Self::NotMet => OUTCOME_NOT_MET,
+            Self::Suspected => OUTCOME_SUSPECTED,
+        }
+    }
+}
+
+/// The fixed words for the DSM section's request: her outcome when she set one, then her
+/// levels. A level goes only with criteria that are met (or with no outcome set, as before
+/// D-221): the other two outcomes say in their own words that none is written.
+#[must_use]
+pub fn dsm_request(outcome: Option<DsmOutcome>, severity: Option<&DsmSeverity>) -> String {
+    match outcome {
+        None => severity_request(severity),
+        Some(DsmOutcome::Met) => format!("{OUTCOME_MET}\n{}", severity_request(severity)),
+        Some(o) => o.request_text().to_owned(),
+    }
+}
+
+/// The words that deny what follows them ("אינו עונה", "לא עומד").
+const NEGATIONS: &[&str] = &[
+    "אינו",
+    "אינה",
+    "איננו",
+    "איננה",
+    "אינם",
+    "אינן",
+    "לא",
+    "ואינו",
+    "ואינה",
+    "ולא",
+    "שאינו",
+    "שאינה",
+    "שלא",
+];
+
+/// What a text says about the criteria, in so many words: `Some(true)` for "עונה על
+/// הקריטריונים", `Some(false)` for "אינו עונה על הקריטריונים", once for each place it says so.
+fn criteria_claims(text: &str) -> Vec<bool> {
+    let words: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | ':' | ';' | '(' | ')' | '"'))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let mut out = Vec::new();
+    for (i, word) in words.iter().enumerate() {
+        let verb = word.trim_start_matches(['ו', 'ש']);
+        if !matches!(verb, "עונה" | "עונים" | "עומד" | "עומדת" | "עומדים") {
+            continue;
+        }
+        // "עונה על מלוא הקריטריונים", "עומד בקריטריונים", "עונה לקריטריונים".
+        let about_criteria = words
+            .iter()
+            .skip(i + 1)
+            .take(3)
+            .any(|w| w.contains("קריטריונים"));
+        if !about_criteria {
+            continue;
+        }
+        let denied = i
+            .checked_sub(1)
+            .and_then(|j| words.get(j))
+            .is_some_and(|w| NEGATIONS.contains(w))
+            || i.checked_sub(2)
+                .and_then(|j| words.get(j))
+                .is_some_and(|w| NEGATIONS.contains(w));
+        out.push(!denied);
+    }
+    out
+}
+
+/// A note when a paragraph says the opposite of the outcome she set (D-221): that the
+/// criteria are met when she decided they are not (or left a suspicion open), or that they
+/// are not met when she decided they are. Nothing while she has set no outcome.
+#[must_use]
+pub fn check_dsm_outcome(text: &str, outcome: Option<DsmOutcome>) -> Vec<String> {
+    let Some(outcome) = outcome else {
+        return Vec::new();
+    };
+    let claims = criteria_claims(text);
+    let says_met = claims.contains(&true);
+    let says_not = claims.contains(&false);
+    let line = match outcome {
+        DsmOutcome::Met if says_not => {
+            "בפסקה כתוב שהקריטריונים אינם מתקיימים, ואת קבעת שהם מתקיימים. כדאי לבדוק."
+        }
+        DsmOutcome::NotMet if says_met => {
+            "בפסקה כתוב שהקריטריונים מתקיימים, ואת קבעת שהם אינם מתקיימים. כדאי לבדוק."
+        }
+        DsmOutcome::Suspected if says_met => {
+            "בפסקה כתוב שהקריטריונים מתקיימים, ואת קבעת שנשאר חשד בלי הכרעה. כדאי לבדוק."
+        }
+        _ => return Vec::new(),
+    };
+    vec![line.to_owned()]
+}
+
 /// A level written as a number or in words ("2", "שנייה", "שתיים").
 fn level_of(word: &str) -> Option<u8> {
     let n = match word {
@@ -185,6 +311,43 @@ pub fn check_dsm_severity(text: &str, severity: Option<&DsmSeverity>) -> Vec<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_paragraph_against_her_outcome_gets_a_note() {
+        let met = "לאור כל זאת, הילד עונה על הקריטריונים להפרעה בספקטרום האוטיסטי.";
+        let not = "לסיכום, תפקודו אינו עונה לקריטריונים של ה-DSM-5 להפרעת תקשורת ראשונית.";
+        assert!(check_dsm_outcome(met, None).is_empty());
+        assert!(check_dsm_outcome(met, Some(DsmOutcome::Met)).is_empty());
+        assert!(check_dsm_outcome(not, Some(DsmOutcome::NotMet)).is_empty());
+        assert_eq!(check_dsm_outcome(met, Some(DsmOutcome::NotMet)).len(), 1);
+        assert_eq!(check_dsm_outcome(met, Some(DsmOutcome::Suspected)).len(), 1);
+        assert_eq!(check_dsm_outcome(not, Some(DsmOutcome::Met)).len(), 1);
+        // Other wordings of the same claim, and a sentence that is about something else.
+        assert_eq!(
+            check_dsm_outcome("הילדה לא עומדת בקריטריונים.", Some(DsmOutcome::Met)).len(),
+            1
+        );
+        assert_eq!(
+            check_dsm_outcome("עונה על מלוא הקריטריונים.", Some(DsmOutcome::NotMet)).len(),
+            1
+        );
+        assert!(check_dsm_outcome("עונה בקצרה כשפונים.", Some(DsmOutcome::NotMet)).is_empty());
+    }
+
+    #[test]
+    fn the_request_carries_her_outcome_and_a_level_only_when_met() {
+        let s = DsmSeverity::new(Some(2), Some(1));
+        assert_eq!(dsm_request(None, Some(&s)), severity_request(Some(&s)));
+        let met = dsm_request(Some(DsmOutcome::Met), Some(&s));
+        assert!(met.starts_with(OUTCOME_MET) && met.contains("דרגה 2"));
+        let not = dsm_request(Some(DsmOutcome::NotMet), Some(&s));
+        assert_eq!(not, OUTCOME_NOT_MET);
+        assert!(!not.contains("דרגה 2"));
+        assert_eq!(
+            dsm_request(Some(DsmOutcome::Suspected), None),
+            OUTCOME_SUSPECTED
+        );
+    }
 
     #[test]
     fn her_levels_go_out_in_the_dsm_words_and_nothing_else() {

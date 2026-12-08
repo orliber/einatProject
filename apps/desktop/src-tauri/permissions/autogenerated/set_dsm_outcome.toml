@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-dsm-outcome"
+description = "Enables the set_dsm_outcome command without any pre-configured scope."
+commands.allow = ["set_dsm_outcome"]
+
+[[permission]]
+identifier = "deny-set-dsm-outcome"
+description = "Denies the set_dsm_outcome command without any pre-configured scope."
+commands.deny = ["set_dsm_outcome"]
