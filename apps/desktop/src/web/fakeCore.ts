@@ -648,7 +648,9 @@ export class FakeCore {
   }
 
   private summary(c: Case): CaseSummary {
-    const approved = Array.from(new Set(c.drafts.filter((d) => d.status === "approved").map((d) => d.section)));
+    // As the core does: a section with a draft still waiting is not counted as approved yet.
+    const waiting = new Set(c.drafts.filter((d) => d.status === "proposed").map((d) => d.section));
+    const approved = Array.from(new Set(c.drafts.filter((d) => d.status === "approved" && !waiting.has(d.section)).map((d) => d.section)));
     // As the core does: the first section in report order, the signature aside, with nothing approved.
     const next = SECTIONS.find((s) => s.key !== "signature" && !approved.includes(s.key));
     return {
@@ -1286,9 +1288,13 @@ export class FakeCore {
             return option ? [option.text] : [];
           });
           if (sentences.length === 0) continue;
-          c.drafts.push({ id: newId("d"), section: "communication", text: `${title}\n${sentences.join(" ")} כך לדוגמא, [חסר: דוגמה מהחדר].`, status: "approved" as const, byAi: false, sources: [] });
+          const text = `${title}\n${sentences.join(" ")} כך לדוגמא, [חסר: דוגמה מהחדר].`;
+          // As the core does: a paragraph already in the section is not added again.
+          if (c.drafts.some((d) => d.section === "communication" && (d.status === "approved" || d.status === "proposed") && d.text.trim() === text.trim())) continue;
+          c.drafts.push({ id: newId("d"), section: "communication", text, status: "approved" as const, byAi: false, sources: [] });
           added += 1;
         }
+        if (added === 0) fail("refused", "המשפטים שבחרת כבר נמצאים בסעיף.");
         return added;
       }
       case "set_practitioner":

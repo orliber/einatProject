@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { forgetKept } from "../kept";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { mockIPC } from "@tauri-apps/api/mocks";
@@ -42,5 +43,26 @@ describe("AdosItemsPanel", () => {
     expect(notify).toHaveBeenCalledWith("פסקה אחת נוספה לסעיף.");
     expect(added).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("קשר עין")).toHaveValue("");
+  });
+
+  it("keeps her choices when she leaves the section and comes back (the panel goes and returns)", async () => {
+    forgetKept("case:c2:ados:picked");
+    forgetKept("case:c2:ados:open");
+    mockIPC((cmd) => (cmd === "ados_items" ? items : 1));
+    const user = userEvent.setup();
+    const panel = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <AppContext.Provider value={api()}>
+          <AdosItemsPanel caseId="c2" onAdded={vi.fn()} />
+        </AppContext.Provider>
+      </QueryClientProvider>
+    );
+    const first = render(panel());
+    await user.click(await screen.findByText("פריטי ADOS: לבחור משפטים קבועים"));
+    await user.selectOptions(screen.getByLabelText("קשר עין"), "inconsistent");
+    first.unmount();
+    render(panel());
+    expect(await screen.findByLabelText("קשר עין")).toHaveValue("inconsistent");
+    expect(screen.getByRole("button", { name: "להוסיף לסעיף (1)" })).toBeEnabled();
   });
 });

@@ -1452,26 +1452,50 @@ fn fmt_mean(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
+/// A band above the typical one that is not atypical itself (Conners EC 60–64, "ממוצע גבוה"):
+/// named apart, never as "בטווח חריג" (the walkthrough of 2026-12-08).
+const HIGH_AVERAGE: &str = "ממוצע גבוה";
+
 /// The questionnaire scales (higher = more concern) whose score falls in a band of its own
 /// table that is not the typical one (level 1 and up), with that band (D-165). Ability scales
 /// are left out: a low band there is not "elevated", and the score's line already says it.
+/// A high-average band gets a line of its own, so it is never written as atypical.
 fn elevated_line(entries: &[(&Measure, &ScoreEntry)]) -> Option<String> {
-    let elevated: Vec<String> = entries
+    let mut elevated: Vec<String> = Vec::new();
+    let mut high: Vec<String> = Vec::new();
+    for (m, e) in entries
         .iter()
         .filter(|(m, _)| m.scale == ScoreScale::TConcern)
-        .filter_map(|(m, e)| {
-            classify(m, e.value).filter(|b| b.level >= 1).map(|b| {
-                format!(
-                    "{} – ציון {}, {}",
-                    measure_label(m),
-                    fmt_value(e.value),
-                    b.label
-                )
-            })
-        })
-        .collect();
-    (!elevated.is_empty())
-        .then(|| format!("סולמות בטווח חריג לפי הטבלה: {}\n", elevated.join("; ")))
+    {
+        let Some(b) = classify(m, e.value).filter(|b| b.level >= 1) else {
+            continue;
+        };
+        let line = format!(
+            "{} – ציון {}, {}",
+            measure_label(m),
+            fmt_value(e.value),
+            b.label
+        );
+        if b.label == HIGH_AVERAGE {
+            high.push(line);
+        } else {
+            elevated.push(line);
+        }
+    }
+    let mut out = String::new();
+    if !elevated.is_empty() {
+        out.push_str(&format!(
+            "סולמות בטווח חריג לפי הטבלה: {}\n",
+            elevated.join("; ")
+        ));
+    }
+    if !high.is_empty() {
+        out.push_str(&format!(
+            "סולמות בטווח ממוצע גבוה לפי הטבלה (מעל הטווח התקין, לא בטווח חריג): {}\n",
+            high.join("; ")
+        ));
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// What one entered score may be written as: its value, and its percentile when it has one.
@@ -3699,6 +3723,29 @@ mod tests {
                 "סולמות בטווח חריג לפי הטבלה: עכבה (INH) – ציון 66, מוגבר באופן מובהק קלינית; \
                  גמישות (SHF) – ציון 61, מוגבר במידה קלה\n"
             ),
+            "{text}"
+        );
+        // Conners EC "ממוצע גבוה" (60–64) is above the typical band but not atypical: it has
+        // its own line and is never listed as "בטווח חריג".
+        let conners = ScoreSheet {
+            instrument: "conners_ec".into(),
+            entries: [("defiant_aggressive", 61.0), ("anxiety", 67.0)]
+                .iter()
+                .map(|(k, v)| ScoreEntry {
+                    measure: (*k).into(),
+                    value: *v,
+                    note: String::new(),
+                })
+                .collect(),
+            ..brief.clone()
+        };
+        let text = format_sheet(&conners).unwrap();
+        assert!(
+            text.contains("סולמות בטווח חריג לפי הטבלה: חרדה (AN) – ציון 67, מוגבר\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("סולמות בטווח ממוצע גבוה לפי הטבלה (מעל הטווח התקין, לא בטווח חריג): התנהגות מתנגדת ותוקפנית (DA) – ציון 61, ממוצע גבוה\n"),
             "{text}"
         );
         // Ability scales never have an "elevated" line, even with low scores.

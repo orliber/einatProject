@@ -40,6 +40,13 @@ describe("browser preview score text matches the core", () => {
     });
     expect(brief).toContain("סולמות בטווח חריג לפי הטבלה: עכבה (INH) – ציון 66, מוגבר באופן מובהק קלינית; שליטה עצמית מעכבת (ISCI) – ציון 70, מוגבר באופן מובהק קלינית; מדד ניהולי כללי (GEC) – ציון 66, מוגבר באופן מובהק קלינית\n");
     expect(brief).toContain("מדדים מהגבוה לנמוך: שליטה עצמית מעכבת (ISCI) – ציון 70; מדד גמישות (FI) – ציון 55\n");
+    // Conners EC 60–64 ("ממוצע גבוה") is above the typical band, not atypical: a line of its own.
+    const conners = formatSheet({
+      instrument: "conners_ec", module: "", cutoff: null, notes: "",
+      entries: [{ measure: "defiant_aggressive", value: 61, note: "" }, { measure: "anxiety", value: 67, note: "" }],
+    });
+    expect(conners).toContain("סולמות בטווח חריג לפי הטבלה: חרדה (AN) – ציון 67, מוגבר\n");
+    expect(conners).toContain("סולמות בטווח ממוצע גבוה לפי הטבלה (מעל הטווח התקין, לא בטווח חריג): התנהגות מתנגדת ותוקפנית (DA) – ציון 61, ממוצע גבוה\n");
     const ados = formatSheet({
       instrument: "ados_2", module: "1", cutoff: 11, notes: "",
       entries: [

@@ -18,11 +18,15 @@ export interface HeldNote {
 
 /** The kinds that keep a small visible mark on the folded line: the paragraph says something
  *  the case does not. */
-const BLOCKING: readonly NoteKind[] = ["score_mismatch", "name_in_answer", "verify_contradicted"];
+const BLOCKING: readonly NoteKind[] = ["score_mismatch", "summary_number", "dsm_outcome", "dsm_severity", "name_in_answer", "verify_contradicted"];
 
 /** The mark's words, by kind. */
 const MARK: Partial<Record<NoteKind, string>> = {
   score_mismatch: "מספר שלא תואם את טבלת הציונים",
+  // D-219, D-221: a summary number unlike the body, a paragraph against her DSM decision.
+  summary_number: "מספר בסיכום שלא תואם את גוף הדוח",
+  dsm_outcome: "לא תואם את ההכרעה לפי DSM",
+  dsm_severity: "לא תואם את רמת החומרה שקבעת",
   name_in_answer: "שם בתשובה",
   verify_contradicted: "סותר את החומרים",
 };

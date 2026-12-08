@@ -9,7 +9,7 @@ import { App } from "../../App";
 import { FakeCore } from "../../web/fakeCore";
 import type { CaseDetail } from "../../ipc/client";
 import { approvedLine } from "../CaseScreen";
-import { heldNotes, isClean, noteLine, sectionNotesLine } from "./notes";
+import { heldNotes, isClean, noteLine, ParagraphNotes, sectionNotesLine } from "./notes";
 
 configure({ asyncUtilTimeout: 6000 });
 vi.setConfig({ testTimeout: 30_000 });
@@ -61,6 +61,16 @@ describe("what holds a paragraph for her eye", () => {
     ]);
     expect(noteLine({ kind: "verify_contradicted", text: "במקור כתוב אחרת" })).toBe("בבדיקה מול המקורות, סתירה: במקור כתוב אחרת");
     expect(noteLine({ kind: "no_source", text: "הפסקה לא מציינת מקור" })).toBe("הפסקה לא מציינת מקור");
+  });
+
+  it("a summary number unlike the body, and a paragraph against her DSM decision, keep a visible mark", () => {
+    const { container } = render(<ParagraphNotes paragraph={{ warnings: [], notes: [
+      { kind: "summary_number", text: "בסיכום כתוב 85, ובגוף הדוח 89." },
+      { kind: "dsm_outcome", text: "הפסקה מתארת עמידה בקריטריונים, וההכרעה שלך: לא עומד." },
+    ] }} />);
+    const fold = container.querySelector("details");
+    expect(fold).toHaveClass("is-blocking");
+    expect(fold?.querySelector("summary")?.textContent).toBe("2 הערות לבדיקה · מספר בסיכום שלא תואם את גוף הדוח · לא תואם את ההכרעה לפי DSM");
   });
 
   it("the section's line counts in words, and says nothing when there is nothing", () => {

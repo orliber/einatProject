@@ -292,6 +292,24 @@ fn her_ados_choices_become_her_own_paragraphs_under_their_subheadings() {
     assert!(texts.iter().all(|t| t.contains("[חסר: דוגמה מהחדר]")));
     assert!(texts[2].contains("[חסר: התחום]"));
     assert!(core.add_ados_paragraphs(&case, &[]).is_err());
+    // The same choices again add nothing: no part's sentence is doubled.
+    assert!(core.add_ados_paragraphs(&case, &choices).is_err());
+    // One part with a new ending is added; the parts already there are not.
+    let first = &items[0];
+    let other = dv_domain::AdosChoice {
+        item: first.key.clone(),
+        option: first.options.first().unwrap().key.clone(),
+    };
+    assert_eq!(core.add_ados_paragraphs(&case, &[other]).unwrap(), 1);
+    let detail = core.case_detail(&case).unwrap();
+    let count = detail
+        .sections
+        .iter()
+        .find(|s| s.key == "communication")
+        .unwrap()
+        .paragraphs
+        .len();
+    assert_eq!(count, 4);
 }
 
 #[test]

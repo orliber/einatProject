@@ -1493,9 +1493,14 @@ impl Vault {
             let (case_id, id, value) = row?;
             children.entry(case_id).or_insert((id, value));
         }
+        // Approved, as the case's own page counts it: a section with a draft still waiting is
+        // not counted yet, so the cases list and the case say the same number.
         let mut approved: HashMap<String, Vec<String>> = HashMap::new();
         let mut stmt = self.main.prepare(
-            "SELECT DISTINCT case_id, section_key FROM drafts WHERE status = 'approved' ORDER BY section_key",
+            "SELECT DISTINCT d.case_id, d.section_key FROM drafts d WHERE d.status = 'approved'
+             AND NOT EXISTS (SELECT 1 FROM drafts p WHERE p.case_id = d.case_id
+                             AND p.section_key = d.section_key AND p.status = 'proposed')
+             ORDER BY d.section_key",
         )?;
         let found = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get(1)?)))?;
         for row in found {

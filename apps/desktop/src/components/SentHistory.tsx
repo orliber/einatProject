@@ -17,13 +17,14 @@ import "./SentHistory.css";
 const SECTION_TITLES = new Map(structure.parts.flatMap((p) => p.sections.map((s) => [s.key, s.title] as const)));
 
 /** What a request was for, in her words. */
-export function placeLabel(place: string): string {
+export function placeLabel(place: string, titles?: ReadonlyMap<string, string>): string {
   if (place === "sorting") return "מיון החומרים לסעיפים";
   if (place === "consult") return "שאלה מתוך התיק";
   if (place === "report_check") return "בדיקת הדוח כולו";
   if (place === "letter_parents") return "מכתב להורים";
   if (place === "letter_school") return "מכתב לצוות החינוכי";
-  return SECTION_TITLES.get(place) ?? place;
+  // The case's own title first: a section she renamed is named as she sees it.
+  return titles?.get(place) ?? SECTION_TITLES.get(place) ?? place;
 }
 
 function hiddenLine(item: SentItem): string {
@@ -75,7 +76,7 @@ function SentDetail({ item }: { item: SentItem }) {
 }
 
 /** The history: one case (optionally one section of it), or every case. */
-export function SentHistoryDialog(props: { caseId?: string; place?: string; onClose: () => void }) {
+export function SentHistoryDialog(props: { caseId?: string; place?: string; titles?: ReadonlyMap<string, string>; onClose: () => void }) {
   const { fail } = useApp();
   const [place, setPlace] = useState(props.place);
   const [typed, setTyped] = useState("");
@@ -93,7 +94,7 @@ export function SentHistoryDialog(props: { caseId?: string; place?: string; onCl
   const items = pages.flatMap((p) => p.items);
   // A search stops after so many requests read; where it got to, when nothing was found yet.
   const readTo = pages[pages.length - 1]?.next?.at;
-  const where = place ? `"${placeLabel(place)}"` : caseId ? "בתיק הזה" : "בכל התיקים";
+  const where = place ? `"${placeLabel(place, props.titles)}"` : caseId ? "בתיק הזה" : "בכל התיקים";
   return (
     <Dialog help="sent-history" wide title="מה יצא מהמחשב" onClose={props.onClose}
       subtitle={`כל בקשה ${where}, מהחדשה לישנה: מתי, בשביל מה, מה הוסתר בה, והטקסט המדויק שיצא.`}
@@ -114,7 +115,7 @@ export function SentHistoryDialog(props: { caseId?: string; place?: string; onCl
             <li key={item.id}>
               <div className="sent-row">
                 <time className="muted small">{heDateTime(item.at)}</time>
-                <span className="grow">{placeLabel(item.place)}</span>
+                <span className="grow">{placeLabel(item.place, props.titles)}</span>
                 {!caseId && <span className="chip chip-sand">{item.case_code}</span>}
                 <span className="small muted">{hiddenLine(item)}</span>
                 <span className="small muted">{item.demo ? "הדגמה, לא יצא" : item.ai}</span>

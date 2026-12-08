@@ -456,6 +456,22 @@ fn drafts_and_chat_are_stored_tagged_and_approval_is_tracked() {
     let summary = &vault.list_cases().unwrap()[0];
     assert_eq!(summary.child_name.as_deref(), Some("נועם"));
     assert_eq!(summary.approved_sections, vec!["kindergarten".to_owned()]);
+    // A draft waiting in the section: the list counts it as the case's page does, not yet
+    // approved; what feeds the closing sections is still the approved text.
+    vault
+        .add_draft(
+            &case,
+            "kindergarten",
+            "[ילד] משחק עם חברים.",
+            Author::Ai,
+            &[],
+        )
+        .unwrap();
+    assert!(vault.list_cases().unwrap()[0].approved_sections.is_empty());
+    assert_eq!(
+        vault.approved_sections(&case).unwrap(),
+        vec!["kindergarten".to_owned()]
+    );
 }
 
 #[test]
