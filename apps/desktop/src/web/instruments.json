@@ -1269,7 +1269,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "wisc_v",
@@ -2373,7 +2375,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "wppsi_iii",
@@ -3327,7 +3331,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "bayley_4",
@@ -3695,7 +3701,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "abas_3",
@@ -4401,7 +4409,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
   },
   {
     "key": "abas_2",
@@ -4627,7 +4637,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
   },
   {
     "key": "asrs",
@@ -4781,7 +4793,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
   },
   {
     "key": "cbcl_1_5",
@@ -5091,7 +5105,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "brief_p",
@@ -5373,7 +5389,9 @@
           "ציון ניהולי כללי"
         ]
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": true
   },
   {
     "key": "cbcl_6_18",
@@ -5713,7 +5731,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "conners_ec",
@@ -5975,7 +5995,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": true
   },
   {
     "key": "vineland_3",
@@ -6657,7 +6679,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "mullen",
@@ -6919,7 +6943,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "ados_2",
@@ -6998,7 +7024,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "asd_peds",
@@ -7019,7 +7047,9 @@
         "bands": [],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "cars_2",
@@ -7059,7 +7089,9 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": false,
+    "validity_scales": false
   },
   {
     "key": "srs_2",
@@ -7321,6 +7353,8 @@
         ],
         "aliases": []
       }
-    ]
+    ],
+    "raters": true,
+    "validity_scales": false
   }
 ]

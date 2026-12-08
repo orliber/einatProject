@@ -9,4 +9,14 @@ scale_note_he: string,
 /**
  * The ages the instrument is normed for, in months (the UI warns outside them).
  */
-min_age_months: number, max_age_months: number, measures: Array<Measure>, };
+min_age_months: number, max_age_months: number, measures: Array<Measure>, 
+/**
+ * A questionnaire that parents or the staff of the educational setting fill in: the sheet
+ * says who did, and two sheets of the two are compared (D-224).
+ */
+raters: boolean, 
+/**
+ * The publisher's scoring gives validity scales for it: the sheet records whether they
+ * are within range, as she read them on the scoring sheet (D-224).
+ */
+validity_scales: boolean, };

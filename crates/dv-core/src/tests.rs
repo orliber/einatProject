@@ -1775,6 +1775,8 @@ fn entered_scores_feed_the_section_with_ranges_from_the_table() {
         ],
         notes: "אלון שיתף פעולה לאורך כל ההעברה.".into(),
         basis: None,
+        rater: None,
+        validity: None,
     };
     let saved = core.save_scores(&case, None, &sheet).unwrap();
     assert_eq!(saved.kind, InputKind::TestScores);
@@ -1796,6 +1798,8 @@ fn entered_scores_feed_the_section_with_ranges_from_the_table() {
     assert_eq!(
         dv_domain::ScoreSheet {
             basis: None,
+            rater: None,
+            validity: None,
             ..stored
         },
         sheet
@@ -1876,6 +1880,8 @@ fn every_instrument_sheet_passes_the_filter_without_questions() {
             entries,
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         // With the scores spread (D-165): the lines of relative strengths and weaknesses
         // and of scales in an elevated range go out unchanged too.
@@ -1903,6 +1909,35 @@ fn every_instrument_sheet_passes_the_filter_without_questions() {
             inst.key,
             outcome.hidden
         );
+        // D-224: who filled it in, what the validity scales say, and the comparison of the
+        // two raters (with a gap, and with a doubtful report on either side).
+        if inst.raters {
+            use dv_domain::{Rater, Validity};
+            let parents = ScoreSheet {
+                rater: Some(Rater::Parent),
+                validity: Some(Validity::Doubtful),
+                ..spread.clone()
+            };
+            let staff = ScoreSheet {
+                rater: Some(Rater::Teacher),
+                validity: Some(Validity::Valid),
+                ..sheet.clone()
+            };
+            let habits = dv_domain::SheetHabits::default();
+            let text = dv_domain::format_sheet_beside(&parents, habits, Some(&staff)).unwrap()
+                + &dv_domain::format_sheet_beside(&staff, habits, Some(&parents)).unwrap()
+                + &dv_domain::format_sheet_beside(&staff, habits, Some(&staff)).unwrap();
+            assert!(text.contains(dv_domain::raters::COMPARISON_NOTE));
+            let outcome = core.preview_filter(&case, &text).unwrap();
+            assert_eq!(outcome.tagged, text, "{}: two raters", inst.key);
+            assert!(
+                outcome.auto_hidden.is_empty() && outcome.hidden.is_empty(),
+                "{}: {:?} {:?}",
+                inst.key,
+                outcome.auto_hidden,
+                outcome.hidden
+            );
+        }
     }
 }
 
@@ -1935,6 +1970,8 @@ fn a_half_point_score_is_not_mistaken_for_a_date() {
         }],
         notes: String::new(),
         basis: None,
+        rater: None,
+        validity: None,
     };
     let text = dv_domain::format_sheet(&sheet).unwrap();
     assert!(text.contains("ציון 29.5 – מעט או ללא תסמינים"), "{text}");
@@ -2460,6 +2497,8 @@ fn score_tables_and_section_titles_are_never_rewritten_silently() {
             entries,
             notes: String::new(),
             basis: None,
+            rater: None,
+            validity: None,
         };
         texts.push(dv_domain::format_sheet(&sheet).unwrap());
         // The key scores of the closing sections (D-162): the same lines, under the test's name.
@@ -2499,6 +2538,8 @@ fn score_tables_and_section_titles_are_never_rewritten_silently() {
             .collect(),
         notes: String::new(),
         basis: None,
+        rater: None,
+        validity: None,
     };
     let with_patterns = dv_domain::key_scores(&[gap], dv_domain::SheetHabits::default()).unwrap();
     assert!(with_patterns.contains("דפוסי התוצאות"), "{with_patterns}");

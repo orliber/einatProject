@@ -22,6 +22,8 @@ fn sheet(instrument: &str, entries: &[(&str, f64)], note: &str) -> ScoreSheet {
             .collect(),
         notes: String::new(),
         basis: None,
+        rater: None,
+        validity: None,
     }
 }
 

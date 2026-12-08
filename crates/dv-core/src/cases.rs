@@ -341,13 +341,20 @@ impl Core {
         crate::instruments::check_given(self.vault_ref()?, &sheet.instrument)?;
         // The basis is stored with the sheet, so its text and every later use of it agree.
         let sheet = &self.with_basis(Some(case_id), sheet)?;
-        let text = dv_domain::format_sheet_with(sheet, self.sheet_habits()?)
-            .map_err(CoreError::Refused)?;
-        let title = dv_domain::instruments()
+        // D-224: the same questionnaire from the other rater is compared in the sheet's text.
+        let others: Vec<dv_domain::ScoreSheet> = self
+            .sheets_with_inputs(case_id)?
             .into_iter()
-            .find(|i| i.key == sheet.instrument)
-            .map(|i| format!("ציוני {}", i.name))
-            .unwrap_or_default();
+            .filter(|(i, _)| Some(i.id.as_str()) != input_id)
+            .map(|(_, s)| s)
+            .collect();
+        let text = dv_domain::format_sheet_beside(
+            sheet,
+            self.sheet_habits()?,
+            dv_domain::rater_counterpart(sheet, &others),
+        )
+        .map_err(CoreError::Refused)?;
+        let title = sheet_title(sheet);
         let data = serde_json::to_string(sheet).map_err(|e| CoreError::Internal(e.to_string()))?;
         let v = self.vault_mut()?;
         let input = match input_id {
@@ -373,8 +380,70 @@ impl Core {
             // As with any material changed: nothing prepared with the old scores goes.
             self.withdraw_for_material(case_id);
         }
+        self.refresh_rater_texts(case_id)?;
         self.learn_input(case_id, &input.title, &input.content)?;
         Ok(input)
+    }
+
+    /// The case's score sheets with their materials, also of instruments she no longer gives.
+    fn sheets_with_inputs(
+        &mut self,
+        case_id: &str,
+    ) -> Result<Vec<(dv_domain::CaseInput, dv_domain::ScoreSheet)>, CoreError> {
+        let v = self.vault_ref()?;
+        let mut out = Vec::new();
+        for input in v.inputs(case_id)? {
+            if input.kind != InputKind::TestScores {
+                continue;
+            }
+            let Some(data) = v.input_data(case_id, &input.id)? else {
+                continue;
+            };
+            if let Ok(sheet) = serde_json::from_str::<dv_domain::ScoreSheet>(&data) {
+                out.push((input, sheet));
+            }
+        }
+        Ok(out)
+    }
+
+    /// D-224: the text of every questionnaire sheet that says who filled it in follows the
+    /// other rater's sheet of the case: the comparison appears when that sheet is saved,
+    /// changes with it and goes when it is deleted. Only sheets whose text changes are written.
+    fn refresh_rater_texts(&mut self, case_id: &str) -> Result<(), CoreError> {
+        let all = self.sheets_with_inputs(case_id)?;
+        if all.iter().all(|(_, s)| s.rater.is_none()) {
+            return Ok(());
+        }
+        let habits = self.sheet_habits()?;
+        let mut changed = false;
+        for (n, (input, sheet)) in all.iter().enumerate() {
+            if sheet.rater.is_none() {
+                continue;
+            }
+            let others: Vec<dv_domain::ScoreSheet> = all
+                .iter()
+                .enumerate()
+                .filter(|(k, _)| *k != n)
+                .map(|(_, (_, s))| s.clone())
+                .collect();
+            let Ok(text) = dv_domain::format_sheet_beside(
+                sheet,
+                habits,
+                dv_domain::rater_counterpart(sheet, &others),
+            ) else {
+                continue;
+            };
+            if text != input.content {
+                self.vault_mut()?
+                    .update_input(case_id, &input.id, &input.title, &text)?;
+                changed = true;
+            }
+        }
+        if changed {
+            // As with any material changed: nothing prepared with the old text goes.
+            self.withdraw_for_material(case_id);
+        }
+        Ok(())
     }
 
     /// The sheet behind a scores material, if it was entered in the score table.
@@ -401,6 +470,7 @@ impl Core {
             self.withdraw_for_material(case_id);
         }
         crate::tools_list::refresh(self.vault_mut()?, case_id)?;
+        self.refresh_rater_texts(case_id)?;
         Ok(())
     }
 
@@ -415,6 +485,21 @@ impl Core {
             ));
         };
         self.vault_mut()?.restore_input(&row)?;
+        self.refresh_rater_texts(case_id)?;
         Ok(())
+    }
+}
+
+/// The title of a scores material: the instrument, and who filled a questionnaire in (D-224).
+fn sheet_title(sheet: &dv_domain::ScoreSheet) -> String {
+    let Some(inst) = dv_domain::instruments()
+        .into_iter()
+        .find(|i| i.key == sheet.instrument)
+    else {
+        return String::new();
+    };
+    match sheet.rater.filter(|_| inst.raters) {
+        Some(rater) => format!("ציוני {} – דיווח {}", inst.name, rater.label()),
+        None => format!("ציוני {}", inst.name),
     }
 }

@@ -76,6 +76,8 @@ fn fill(core: &mut Core) {
         }],
         notes: String::new(),
         basis: None,
+        rater: None,
+        validity: None,
     };
     core.save_scores(&case, None, &sheet).unwrap();
     core.add_own_paragraph(&case, "kindergarten", OWN).unwrap();

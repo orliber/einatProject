@@ -261,6 +261,8 @@ mod tests {
                 })
                 .collect(),
             basis: None,
+            rater: None,
+            validity: None,
         }
     }
 

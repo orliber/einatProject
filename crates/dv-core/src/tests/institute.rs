@@ -293,3 +293,69 @@ fn her_ados_choices_become_her_own_paragraphs_under_their_subheadings() {
     assert!(texts[2].contains("[חסר: התחום]"));
     assert!(core.add_ados_paragraphs(&case, &[]).is_err());
 }
+
+#[test]
+fn the_two_raters_of_a_questionnaire_are_compared_in_both_sheets() {
+    use dv_domain::{Rater, ScoreEntry, ScoreSheet, Validity};
+    let (_dir, mut core, case) = setup(None);
+    let people_before = core.case_detail(&case).unwrap().identities.len();
+    let sheet = |rater, inhibit: f64| ScoreSheet {
+        instrument: "brief_p".into(),
+        module: String::new(),
+        cutoff: None,
+        entries: vec![ScoreEntry {
+            measure: "inhibit".into(),
+            value: inhibit,
+            note: String::new(),
+        }],
+        notes: String::new(),
+        basis: None,
+        rater: Some(rater),
+        validity: None,
+    };
+    let content = |core: &mut Core, id: &str| {
+        core.case_detail(&case)
+            .unwrap()
+            .inputs
+            .into_iter()
+            .find(|i| i.id == id)
+            .unwrap()
+    };
+    let opening = dv_domain::raters::COMPARISON_OPENING;
+    let parents = core
+        .save_scores(&case, None, &sheet(Rater::Parent, 72.0))
+        .unwrap();
+    assert_eq!(parents.title, "ציוני BRIEF-P – דיווח ההורים");
+    assert!(parents.content.contains("הדיווח מולא על ידי ההורים."));
+    assert!(!parents.content.contains(opening));
+    // The staff's sheet arrives: both texts hold the same comparison.
+    let staff = core
+        .save_scores(&case, None, &sheet(Rater::Teacher, 50.0))
+        .unwrap();
+    assert!(staff.content.contains(opening), "{}", staff.content);
+    let parents_now = content(&mut core, &parents.id);
+    assert!(parents_now.content.contains("צוות חינוכי 50"));
+    assert!(parents_now.content.contains("פער בין הדיווחים נמצא ב"));
+    // The staff's sheet is corrected and its validity scales are out of range: the parents'
+    // sheet follows.
+    let mut corrected = sheet(Rater::Teacher, 70.0);
+    corrected.validity = Some(Validity::Doubtful);
+    let staff = core
+        .save_scores(&case, Some(&staff.id), &corrected)
+        .unwrap();
+    assert!(staff.content.contains(dv_domain::VALIDITY_DOUBTFUL));
+    let parents_now = content(&mut core, &parents.id);
+    assert!(parents_now.content.contains("צוות חינוכי 70"));
+    assert!(parents_now.content.contains("לא נמצא פער"));
+    assert!(parents_now.content.contains("ההשוואה מובאת בזהירות"));
+    // Deleted: the comparison goes; put back: it returns.
+    core.delete_input(&case, &staff.id).unwrap();
+    assert!(!content(&mut core, &parents.id).content.contains(opening));
+    core.restore_input(&case, &staff.id).unwrap();
+    assert!(content(&mut core, &parents.id).content.contains(opening));
+    // Fixed text only: no new name was learned from any of it.
+    assert_eq!(
+        core.case_detail(&case).unwrap().identities.len(),
+        people_before
+    );
+}

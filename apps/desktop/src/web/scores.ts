@@ -38,6 +38,7 @@ export function formatSheet(sheet: ScoreSheet): string {
   if (!inst) throw new Error("כלי לא מוכר");
   let out = `${inst.name} – ${inst.description_he}\n`;
   if (sheet.module.trim()) out += `מודול: ${sheet.module.trim()}\n`;
+  if (inst.raters && sheet.rater) out += `הדיווח מולא על ידי ${sheet.rater === "parent" ? "ההורים" : "הצוות החינוכי"}.\n`;
   let group = "";
   const indexes: [string, number][] = [];
   const groups = new Map<string, { group: string; rows: [string, number][] }>();
@@ -118,6 +119,11 @@ export function formatSheet(sheet: ScoreSheet): string {
   out += `${inst.scale_note_he}\n`;
   if (anyPercentile) out += "האחוזונים חושבו לפי העקומה הנורמלית.\n";
   out += "הטווחים חושבו בתוכנה לפי טבלה קבועה, לא על ידי מודל השפה.\n";
+  if (inst.validity_scales && sheet.validity) {
+    out += sheet.validity === "valid"
+      ? "מדדי התקפות של הדיווח נמצאים בטווח המקובל.\n"
+      : "מדדי התקפות של הדיווח חורגים מהטווח המקובל. את הממצאים מהדיווח יש לתאר בזהירות, לציין זאת בדוח, ולא לבסס עליהם לבדם מסקנה.\n";
+  }
   if (sheet.notes.trim()) out += `הערות המאבחנת: ${sheet.notes.trim()}\n`;
   return out;
 }
