@@ -196,7 +196,7 @@ export function NewCaseDialog({ onClose, onCreated, folderId = null }: { onClose
   return (
     <Dialog help="new-case" title="תיק חדש" subtitle={`השמות נשמרים מוצפנים ומוסתרים לפני כל שליחה ל-${ai}.`} onClose={onClose}
       dirty={!busy && (years !== "" || months !== "" || rows.some((r) => r.value.trim() !== ""))}
-      footer={
+      footer={(close) => (
         <>
           {/* What stops the case from opening is said here, beside the button she pressed, and
               never below the fold of a long form. */}
@@ -211,10 +211,10 @@ export function NewCaseDialog({ onClose, onCreated, folderId = null }: { onClose
               </div>
             ) : <ErrorLine error={error} />}
           </div>
-          <button type="button" className="btn" onClick={onClose}>ביטול</button>
+          <button type="button" className="btn" onClick={close}>ביטול</button>
           <button type="submit" form="new-case" className="btn btn-primary" disabled={busy}>פתיחת התיק</button>
         </>
-      }>
+      )}>
       <form id="new-case" className="stack form-grid" onSubmit={submit}>
         <div className="row wrap">
           <div className="field">

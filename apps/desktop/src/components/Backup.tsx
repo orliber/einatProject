@@ -197,9 +197,13 @@ export function BackupReminder() {
   const status = useBackupStatus();
   const { write, busy, error } = useWriteBackup();
   const [hidden, setHidden] = useState(() => Date.now() < snoozedUntil());
+  /** After a password change "×" puts the line away only until the screen opens again: the
+   *  week's snooze does not hold then (the old backup no longer opens). */
+  const [closed, setClosed] = useState(false);
   const s = status.data;
-  if (!s || !s.due || !s.has_cases || (hidden && !s.secret_changed)) return null;
+  if (!s || !s.due || !s.has_cases || closed || (hidden && !s.secret_changed)) return null;
   const snooze = () => {
+    if (s.secret_changed) return setClosed(true);
     try {
       localStorage.setItem(SNOOZE_KEY, String(Date.now()));
     } catch {
@@ -218,7 +222,9 @@ export function BackupReminder() {
       {error && <span className="error small">{error}</span>}
       <button type="button" className="btn btn-small" disabled={busy} onClick={() => void write()}>{busy ? "שומרת…" : "גיבוי עכשיו…"}</button>
       <button type="button" className="link-btn small" onClick={() => go({ name: "settings", pane: "backup" })}>עוד על הגיבוי</button>
-      <button type="button" className="btn icon-btn" aria-label="לא עכשיו (שבוע)" title="לא עכשיו: יחזור בעוד שבוע" onClick={snooze}><CloseIcon /></button>
+      {s.secret_changed
+        ? <button type="button" className="btn icon-btn" aria-label="לא עכשיו" title="לא עכשיו: יחזור בפעם הבאה שהמסך ייפתח" onClick={snooze}><CloseIcon /></button>
+        : <button type="button" className="btn icon-btn" aria-label="לא עכשיו (שבוע)" title="לא עכשיו: יחזור בעוד שבוע" onClick={snooze}><CloseIcon /></button>}
     </div>
   );
 }

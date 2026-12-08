@@ -228,6 +228,21 @@ describe("NewCaseDialog", () => {
     expect(second.onClose).not.toHaveBeenCalled();
     expect(within(second.dialog).getByRole("alertdialog", { name: "לסגור בלי לשמור" })).toBeInTheDocument();
   });
+
+  it("“ביטול” with a typed name asks first, as Escape does; a clean dialog closes at once", async () => {
+    const first = open();
+    await first.user.click(within(first.dialog).getByRole("button", { name: "ביטול" }));
+    expect(first.onClose).toHaveBeenCalledTimes(1);
+    first.view.unmount();
+
+    const second = open();
+    await second.user.type(second.dialog.querySelector("#name-0") as HTMLElement, "איתי");
+    await second.user.click(within(second.dialog).getByRole("button", { name: "ביטול" }));
+    expect(second.onClose).not.toHaveBeenCalled();
+    expect(within(second.dialog).getByRole("alertdialog", { name: "לסגור בלי לשמור" })).toBeInTheDocument();
+    await second.user.click(within(second.dialog).getByRole("button", { name: "לסגור בלי לשמור" }));
+    expect(second.onClose).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("the age typed for a new case", () => {

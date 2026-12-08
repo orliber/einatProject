@@ -41,13 +41,13 @@ export function ImportDialog(props: {
   return (
     <Dialog help="import" title="ייבוא מסמך" onClose={props.onClose} dirty={title !== p.title || body !== p.body}
       subtitle={`${p.file_name} · ${FORMAT[p.format] ?? p.format}${pages} · שום דבר לא נשלח בשלב הזה`}
-      footer={
+      footer={(close) => (
         <>
           <span className="small muted grow">נשמר רק הטקסט שמשמאל, מוצפן.</span>
-          <button type="button" className="btn" onClick={props.onClose}>ביטול</button>
+          <button type="button" className="btn" onClick={close}>ביטול</button>
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>שמירה בתיק</button>
         </>
-      }>
+      )}>
       <div className="import">
         <div className="import-side stack">
           <fieldset className="plain stack" style={{ gap: 8 }}>

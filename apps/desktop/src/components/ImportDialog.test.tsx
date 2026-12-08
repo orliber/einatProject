@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { AppContext, type AppApi } from "../App";
 import type { ImportPreview } from "../ipc/client";
@@ -61,5 +62,33 @@ describe("ImportDialog", () => {
     expect(screen.getByText("תמונה בדויה 6 לא נקראה")).toBeInTheDocument();
     expect(screen.queryByText("תמונה בדויה 7 לא נקראה")).toBeNull();
     expect(screen.getByText(/ועוד 2 שלא נקלטו/)).toBeInTheDocument();
+  });
+
+  it("“ביטול” after she changed the title asks first, as Escape and × do; untouched, it closes at once", async () => {
+    mockIPC(() => null);
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const view = render(
+      <AppContext.Provider value={api()}>
+        <ImportDialog caseId="c1" preview={preview()} onClose={onClose} onSaved={vi.fn(async () => undefined)} />
+      </AppContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: "ביטול" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    view.unmount();
+
+    const onClose2 = vi.fn();
+    render(
+      <AppContext.Provider value={api()}>
+        <ImportDialog caseId="c1" preview={preview()} onClose={onClose2} onSaved={vi.fn(async () => undefined)} />
+      </AppContext.Provider>,
+    );
+    await user.type(screen.getByLabelText("כותרת"), " בדויה");
+    await user.click(screen.getByRole("button", { name: "ביטול" }));
+    expect(onClose2).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "ייבוא מסמך" });
+    expect(within(dialog).getByRole("alertdialog", { name: "לסגור בלי לשמור" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "לסגור בלי לשמור" }));
+    expect(onClose2).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useKept } from "../../kept";
 import { useApp } from "../../App";
 import { ipc, type CaseDetail, type ChatView, type ParagraphCheck, type SectionResult } from "../../ipc/client";
@@ -66,6 +66,43 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
   const [ownEmpty, setOwnEmpty] = useState(() => !(own ?? "").trim());
   const ownBox = useRef<LocalTextHandle>(null);
   const startOwn = () => { setOwnEmpty(true); setOwn(""); };
+  /** "ביטול" or Escape over text she changed asks first, as on the report page; a second Escape
+   *  takes the question back. Only "כן, לבטל" drops her text. */
+  const [leaveAsk, setLeaving] = useState<{ which: "edit"; id: string } | { which: "own" } | null>(null);
+  // Another paragraph opened, or the box closed some other way (saved): the question goes.
+  const leaving = leaveAsk?.which === "edit" ? (editing?.id === leaveAsk.id ? "edit" : null) : leaveAsk && own !== null ? "own" : null;
+  const closeEdit = () => { setLeaving(null); setEditing(null); };
+  const closeOwn = () => { setLeaving(null); setOwn(null); };
+  function cancelEdit() {
+    if (!editing) return;
+    const typed = editBox.current?.value() ?? editing.text;
+    if (typed.trim() === (editing.original ?? typed).trim()) closeEdit();
+    else setLeaving({ which: "edit", id: editing.id });
+  }
+  function cancelOwn() {
+    const typed = ownBox.current?.value() ?? own ?? "";
+    if (!typed.trim()) closeOwn();
+    else setLeaving({ which: "own" });
+  }
+  function onEscape(e: ReactKeyboardEvent, which: "edit" | "own") {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    if (leaving === which) setLeaving(null);
+    else if (which === "edit") cancelEdit();
+    else cancelOwn();
+  }
+  function keepEditing(which: "edit" | "own") {
+    setLeaving(null);
+    (which === "edit" ? editBox : ownBox).current?.focus();
+  }
+  const askLeave = (which: "edit" | "own") => (
+    <div className="row" role="group" aria-label={which === "edit" ? "לבטל את העריכה?" : "לבטל את הפסקה החדשה?"}>
+      <span className="small grow">לבטל את מה שכתבת כאן? הטקסט לא נשמר.</span>
+      <button type="button" className="btn btn-small danger-text" onClick={which === "edit" ? closeEdit : closeOwn}>כן, לבטל</button>
+      <button type="button" className="btn btn-primary btn-small"
+        onClick={() => keepEditing(which)}>להמשיך לערוך</button>
+    </div>
+  );
   const [error, setError] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const [linked, setLinked] = useState(false);
@@ -479,7 +516,7 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
                   <label className="edit-box">
                     <span className="visually-hidden">עריכת הפסקה</span>
                     <LocalText key={p.id} ref={editBox} className="textarea serif" rows={5} initial={editing.text} autoFocus onLive={holdLive}
-                      onText={(text) => setEditing((e) => (e?.id === p.id ? { ...e, text } : e))} />
+                      onText={(text) => setEditing((e) => (e?.id === p.id ? { ...e, text } : e))} onKeyDown={(e) => onEscape(e, "edit")} />
                   </label>
                 ) : (
                   <p className="serif para-text"><MarkedText text={p.text} marks={p.style?.marks ?? []} /></p>
@@ -492,6 +529,7 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
                     onCloser={(how) => void ask(`נסחי מחדש את הפסקה הבאה כך שתישמע כמו הכתיבה שלי: ${how}. באותו תוכן ובלי להוסיף עובדות: "${p.text}"`, "קירוב פסקה לסגנון שלך", p.id)}
                     onApply={(m) => void act(async () => { await ipc.editParagraph(caseId, p.id, applyMark(p.text, m)); })} />
                 )}
+                {isEditing && leaving === "edit" ? askLeave("edit") : (
                 <div className="row wrap-row">
                   {isEditing ? (
                     <>
@@ -500,7 +538,7 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
                           const text = editBox.current?.value() ?? editing.text;
                           void act(async () => { if (await ipc.editParagraph(caseId, p.id, text, editing.original ?? null)) notify(STALE_EDIT); await ipc.approveParagraph(caseId, p.id); setEditing(null); });
                         }}>שמירה ואישור</button>
-                      <button type="button" className="btn btn-small" onClick={() => setEditing(null)}>ביטול</button>
+                      <button type="button" className="btn btn-small" onClick={cancelEdit}>ביטול</button>
                       <button type="button" className="link-small" aria-expanded={similar === p.id} onClick={() => setSimilar(similar === p.id ? null : p.id)}>פסקה דומה מהדוחות שלי</button>
                     </>
                   ) : (
@@ -515,6 +553,7 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
                     </>
                   )}
                 </div>
+                )}
               </article>
             );
           })}
@@ -524,8 +563,9 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
               <label className="edit-box">
                 <span className="visually-hidden">פסקה חדשה</span>
                 <LocalText ref={ownBox} className="textarea serif" rows={4} initial={own} autoFocus onLive={holdLive} placeholder="כתבי כאן. שמות מוסתרים לפני כל שליחה."
-                  onText={(text) => setOwn((o) => (o === null ? null : text))} onEmptyChange={setOwnEmpty} />
+                  onText={(text) => setOwn((o) => (o === null ? null : text))} onEmptyChange={setOwnEmpty} onKeyDown={(e) => onEscape(e, "own")} />
               </label>
+              {leaving === "own" ? askLeave("own") : (
               <div className="row">
                 <button type="button" className="btn btn-primary btn-small" disabled={ownEmpty}
                   onClick={() => {
@@ -533,8 +573,9 @@ export function SectionWork({ api, section }: { api: CaseApi; section: Section }
                     if (!text.trim()) return;
                     void act(async () => { await ipc.addOwnParagraph(caseId, section.key, text); setOwn(null); });
                   }}>הוספה לדוח</button>
-                <button type="button" className="btn btn-small" onClick={() => setOwn(null)}>ביטול</button>
+                <button type="button" className="btn btn-small" onClick={cancelOwn}>ביטול</button>
               </div>
+              )}
             </div>
           ) : visible.length > 0 && (
             <div className="row wrap-row">
