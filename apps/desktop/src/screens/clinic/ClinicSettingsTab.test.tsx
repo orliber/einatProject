@@ -217,6 +217,22 @@ describe("the clinic's settings", () => {
     expect(sentSettings(requests)).toHaveLength(0);
   });
 
+  it("an empty reminder, or a word in braces that does not fill in, is said here, and nothing is sent", async () => {
+    const { user, requests } = await openOn(SETTINGS);
+    await form();
+    await user.click(topic("הודעות ותזכורות"));
+    const reminder = within(part("הודעות להורים")).getByLabelText("נוסח התזכורת לפגישה");
+    await user.clear(reminder);
+    await user.click(saveButton());
+    expect(within(bar()).getByRole("alert")).toHaveTextContent("נוסח התזכורת ריק. צריך לכתוב בו את ההודעה להורים.");
+    await user.click(reminder);
+    await user.paste("שלום {הורה}, נתראה ב-{תאריכ}");
+    await user.click(saveButton());
+    expect(within(bar()).getByRole("alert")).toHaveTextContent(
+      "בנוסח התזכורת כתוב \"{תאריכ}\", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: {הורה}, {ילד}, {יום}, {תאריך}, {שעה}, {מקום}, {סכום}, {שמי}.");
+    expect(sentSettings(requests)).toHaveLength(0);
+  });
+
   it("a save the vault refuses keeps every change on screen", async () => {
     const { user, notes } = await openOn(SETTINGS, refusing("save_settings", "ההגדרות לא נשמרו, כי הכספת עסוקה."));
     await form();

@@ -800,6 +800,9 @@ fn the_default_settings_are_valid_and_each_limit_holds() {
     broken(|s| s.places = vec![hebrew(SHORT_MAX + 1)]);
     broken(|s| s.reminder_text = hebrew(MESSAGE_MAX + 1));
     broken(|s| s.payment_text = hebrew(MESSAGE_MAX + 1));
+    broken(|s| s.reminder_text = " \n ".to_owned());
+    broken(|s| s.reminder_text = "תזכורת ל-{תאריכ}".to_owned());
+    broken(|s| s.payment_text = "היתרה {סכום} ₪, {שם}".to_owned());
     broken(|s| s.note_templates = vec![s.note_templates[0].clone(); MAX_TEMPLATES + 1]);
     broken(|s| s.note_templates[0].name = String::new());
     broken(|s| s.note_templates[0].name = hebrew(SHORT_MAX + 1));
@@ -822,6 +825,9 @@ fn the_default_settings_are_valid_and_each_limit_holds() {
         MAX_TEMPLATES
     ];
     full.defaults[1].fee = MAX_AMOUNT;
+    assert!(validate_settings(&full).is_ok());
+    // Braces that are not a word to fill are hers: a lone one, or one across lines.
+    full.reminder_text = "{הורה}, נתראה ב-{שעה} {\n} :} {".to_owned();
     assert!(validate_settings(&full).is_ok());
     full.places.clear();
     full.note_templates.clear();
@@ -1713,6 +1719,13 @@ fn debt_pays_the_oldest_first_so_a_new_charge_is_not_an_old_debt() {
     let fired = world.of_kind(AlertKind::Debt);
     assert_eq!(fired[0].since, "2026-08-01");
     assert_eq!(fired[0].text, "יתרה פתוחה של 500 ₪, מאז 01.08.2026.");
+    // Thousands apart, as the page writes money.
+    world.charges[0].amount = 165_000;
+    assert_eq!(
+        world.of_kind(AlertKind::Debt)[0].text,
+        "יתרה פתוחה של 1,750 ₪, מאז 01.08.2026."
+    );
+    world.charges[0].amount = 40_000;
 
     // Her own setting decides how old is old.
     let mut patient_owes = World {
@@ -2347,7 +2360,7 @@ fn the_payment_step_follows_the_balance() {
     let package = [charge("c", "2026-10-01", 250_000)];
     assert_eq!(
         payment_of(&package, &[]),
-        (StepState::Now, "נותרו 2500 ₪ לתשלום".to_owned())
+        (StepState::Now, "נותרו 2,500 ₪ לתשלום".to_owned())
     );
     assert_eq!(
         payment_of(&package, &[payment("p", "2026-10-02", 250_000)]),
@@ -5458,4 +5471,24 @@ fn a_receipt_number_is_used_by_a_live_payment_other_than_the_one_edited() {
     assert_eq!(receipt_used(&payments, "7001", "a"), None);
     assert_eq!(receipt_used(&payments, "07001", ""), None);
     assert_eq!(receipt_used(&payments, " ", ""), None);
+}
+
+#[test]
+fn an_unknown_word_in_braces_is_named_in_the_refusal() {
+    let mut s = ClinicSettings {
+        reminder_text: "שלום {הורה}, נתראה ב-{תאריכ} בשעה {שעה}".to_owned(),
+        ..ClinicSettings::default()
+    };
+    assert_eq!(unknown_placeholder(&s.reminder_text), Some("{תאריכ}"));
+    let text = refusal(validate_settings(&s));
+    assert_eq!(
+        text,
+        "בנוסח התזכורת כתוב \"{תאריכ}\", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: \
+         {הורה}, {ילד}, {יום}, {תאריך}, {שעה}, {מקום}, {סכום}, {שמי}."
+    );
+    s.reminder_text = String::new();
+    assert_eq!(
+        refusal(validate_settings(&s)),
+        "נוסח התזכורת ריק. צריך לכתוב בו את ההודעה להורים."
+    );
 }

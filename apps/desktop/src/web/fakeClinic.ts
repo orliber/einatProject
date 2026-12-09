@@ -341,6 +341,7 @@ export function fillMessage(text: string, values: Record<(typeof PLACEHOLDERS)[n
 const field = (label: string, value: string): string[] => (cleanLine(value) === "" ? [] : [`${label}: ${cleanLine(value)}`]);
 const voidedLines = (voided: boolean, reason: string): string[] => (voided ? ["בוטל: כן", ...field("סיבת הביטול", reason)] : []);
 /** Agorot as the core writes them in a sentence: "450", "450.50", no thousands mark. */
+/** Digits only, as the core's history lines keep an amount (`money`); a sentence groups the thousands (`money_text`). */
 const plainMoney = (agorot: number) => moneyNumber(agorot).replace(/,/g, "");
 
 // ------------------------------------------------------------------ the clinic
@@ -1223,8 +1224,8 @@ export class FakeClinic {
     steps.push(meeting("feedback", "שיחת משוב", "feedback"));
     const { charged, paid, due } = this.balance(p.id);
     steps.push(charged === 0 && paid === 0 ? step("payment", "תשלום", "todo", "עוד לא נרשם חיוב")
-      : due > 0 ? step("payment", "תשלום", "now", `נותרו ${plainMoney(due)} ₪ לתשלום`)
-      : due < 0 ? step("payment", "תשלום", "done", `שולם, ויש יתרת זכות של ${plainMoney(-due)} ₪`)
+      : due > 0 ? step("payment", "תשלום", "now", `נותרו ${moneyNumber(due)} ₪ לתשלום`)
+      : due < 0 ? step("payment", "תשלום", "done", `שולם, ויש יתרת זכות של ${moneyNumber(-due)} ₪`)
       : step("payment", "תשלום", "done", "שולם במלואו"));
     if (!steps.some((x) => x.state === "now")) {
       const next = steps.find((x) => x.state === "todo");
@@ -1619,8 +1620,13 @@ export class FakeClinic {
     }
     need(s.places.length <= MAX_PLACES, `אפשר לשמור עד ${MAX_PLACES} מקומות.`);
     s.places.forEach((place) => short(place, "מקום"));
-    atMost(s.reminder_text, MESSAGE, "נוסח התזכורת");
-    atMost(s.payment_text, MESSAGE, "נוסח הודעת התשלום");
+    need(s.reminder_text !== "", "נוסח התזכורת ריק. צריך לכתוב בו את ההודעה להורים.");
+    for (const [text, label] of [[s.reminder_text, "נוסח התזכורת"], [s.payment_text, "נוסח הודעת התשלום"]] as const) {
+      atMost(text, MESSAGE, label);
+      // The core's `message_text_ok`: a word in braces that is not a placeholder would reach the parents as typed.
+      const unknown = [...text.matchAll(/\{[^{}\n]*\}/g)].map((m) => m[0]).find((t) => !(PLACEHOLDERS as readonly string[]).includes(t));
+      need(unknown === undefined, `ב${label} כתוב "${unknown ?? ""}", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: ${PLACEHOLDERS.join(", ")}.`);
+    }
     need(s.note_templates.length <= MAX_TEMPLATES, `אפשר לשמור עד ${MAX_TEMPLATES} תבניות לסיכום.`);
     for (const t of s.note_templates) {
       need(t.name !== "", "צריך לתת שם לכל תבנית של סיכום.");
@@ -1746,7 +1752,7 @@ export class FakeClinic {
       const due = this.balance(p.id).due;
       const oldest = due > 0 ? this.owedSince(p.id) : null;
       if (oldest !== null && daysBetween(oldest, today.date) >= s.debt_days) {
-        add("debt", p, `יתרה פתוחה של ${plainMoney(due)} ₪, מאז ${formatDate(oldest)}.`, oldest);
+        add("debt", p, `יתרה פתוחה של ${moneyNumber(due)} ₪, מאז ${formatDate(oldest)}.`, oldest);
       }
 
       if (p.status === "waiting") {

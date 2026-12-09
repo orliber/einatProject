@@ -676,7 +676,7 @@ describe("alerts", () => {
     const debt = () => alertsOf(ask).filter((a) => a.kind === "debt");
     expect(debt()).toHaveLength(1);
     expect(debt()[0]).toMatchObject({ since: "2026-10-01", patient_id: p.id });
-    expect(debt()[0]?.text).toBe("יתרה פתוחה של 1050 ₪, מאז 01.10.2026.");
+    expect(debt()[0]?.text).toBe("יתרה פתוחה של 1,050 ₪, מאז 01.10.2026.");
     // The payment covers the old session; what is left is ten days old.
     ask({ op: "save_payment", payment: payment(p.id, 45_000) }, "payment");
     expect(debt()).toEqual([]);
@@ -908,7 +908,7 @@ describe("patients", () => {
     expect(card.process.find((s) => s.key === "sessions")?.detail).toBe("1 מתוך 2 התקיימו");
     expect(card.process.find((s) => s.key === "observation")?.detail).toBe("נקבעה ליום 23.11.2026");
     expect(card.process.find((s) => s.key === "report")).toMatchObject({ label: "כתיבת הדוח", detail: "עוד לא נפתח תיק לדוח" });
-    expect(card.process.find((s) => s.key === "payment")?.detail).toBe("נותרו 1050 ₪ לתשלום");
+    expect(card.process.find((s) => s.key === "payment")?.detail).toBe("נותרו 1,050 ₪ לתשלום");
     // Newest first.
     expect(card.visits.map((v) => v.visit.date)).toEqual(["2026-11-23", "2026-11-22", "2026-11-08", "2026-11-01"]);
   });
@@ -1267,6 +1267,19 @@ describe("what an erased card counted for stays, with no name (D-179)", () => {
     now = new Date(Date.UTC(2033, 10, 2, 9, 0));
     ask({ op: "erase_patient", id: p.id, name: "ותיק" }, "done");
     expect(ask({ op: "overview", today: NOW }, "overview")).toMatchObject({ month_received: 20_000, total_due: 0, active: 0 });
+  });
+});
+
+describe("the messages of the settings", () => {
+  it("an empty reminder and a word in braces that does not fill in are refused, in the core's words", () => {
+    const { ask } = clinic();
+    const s = ask({ op: "settings" }, "settings");
+    const no = (over: Partial<typeof s>) => refusal(() => ask({ op: "save_settings", settings: { ...s, ...over } }, "settings")).message;
+    expect(no({ reminder_text: "  " })).toBe("נוסח התזכורת ריק. צריך לכתוב בו את ההודעה להורים.");
+    expect(no({ reminder_text: "נתראה ב-{תאריכ}" })).toBe("בנוסח התזכורת כתוב \"{תאריכ}\", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: {הורה}, {ילד}, {יום}, {תאריך}, {שעה}, {מקום}, {סכום}, {שמי}.");
+    expect(no({ payment_text: "{שם}" })).toContain("בנוסח הודעת התשלום כתוב \"{שם}\"");
+    // An empty payment message is hers to leave, and braces that are not a word are text.
+    expect(ask({ op: "save_settings", settings: { ...s, payment_text: "", reminder_text: "{הורה} :} {" } }, "settings").payment_text).toBe("");
   });
 });
 

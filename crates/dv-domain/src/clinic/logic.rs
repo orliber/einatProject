@@ -678,6 +678,43 @@ pub fn has_summary(note: &SessionNote) -> bool {
     !blank(&note.record) || !blank(&note.personal)
 }
 
+/// A message text she copies to the parents: not too long, and every word in braces one of
+/// [`super::PLACEHOLDERS`]. A misspelt one ("{תאריכ}") would reach the parents as typed.
+fn message_text_ok(text: &str, label: &str) -> Result<(), DomainError> {
+    at_most(text, MESSAGE_MAX, label)?;
+    if let Some(unknown) = unknown_placeholder(text) {
+        return refuse(format!(
+            "ב{label} כתוב \"{unknown}\", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: {}.",
+            super::PLACEHOLDERS.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+/// The first word in braces of `text` that is not a placeholder: `{` and the nearest `}`
+/// after it, with no brace or line break between them.
+#[must_use]
+pub fn unknown_placeholder(text: &str) -> Option<&str> {
+    let mut open = None;
+    for (at, c) in text.char_indices() {
+        match c {
+            '{' => open = Some(at),
+            '\n' => open = None,
+            '}' => {
+                if let Some(start) = open.take() {
+                    // `}` is one byte: the word ends at `at`, included.
+                    let token = text.get(start..=at)?;
+                    if !super::PLACEHOLDERS.contains(&token) {
+                        return Some(token);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 pub fn validate_note(note: &SessionNote) -> Result<(), DomainError> {
     patient_chosen(&note.patient_id)?;
     real_date(&note.date, "תאריך")?;
@@ -816,8 +853,11 @@ pub fn validate_settings(settings: &ClinicSettings) -> Result<(), DomainError> {
         }
         at_most(place, SHORT_MAX, "מקום")?;
     }
-    at_most(&settings.reminder_text, MESSAGE_MAX, "נוסח התזכורת")?;
-    at_most(&settings.payment_text, MESSAGE_MAX, "נוסח הודעת התשלום")?;
+    if blank(&settings.reminder_text) {
+        return refuse("נוסח התזכורת ריק. צריך לכתוב בו את ההודעה להורים.");
+    }
+    message_text_ok(&settings.reminder_text, "נוסח התזכורת")?;
+    message_text_ok(&settings.payment_text, "נוסח הודעת התשלום")?;
     if settings.note_templates.len() > MAX_TEMPLATES {
         return refuse(format!("אפשר לשמור עד {MAX_TEMPLATES} תבניות לסיכום."));
     }
@@ -1284,7 +1324,8 @@ pub fn oldest_uncovered(
     oldest_uncovered_of(visits, charges, payments).map(str::to_owned)
 }
 
-fn money_text(amount: i64) -> String {
+/// Agorot as digits only: `1650`, `450.50`, `-1` (the history's lines keep this form).
+fn plain_money(amount: i64) -> String {
     let sign = if amount < 0 { "-" } else { "" };
     let (whole, part) = (amount.unsigned_abs() / 100, amount.unsigned_abs() % 100);
     if part == 0 {
@@ -1294,17 +1335,10 @@ fn money_text(amount: i64) -> String {
     }
 }
 
-/// Agorot as she reads them: `450`, `450.50` (the ₪ is the caller's).
-#[must_use]
-pub fn money(amount: Agorot) -> String {
-    money_text(i64::from(amount))
-}
-
-/// Agorot as a message to the family writes them: thousands apart, `1,650`, `12,500.50` (the
-/// ₪ is the caller's). The same as the page shows money (`moneyNumber`).
-#[must_use]
-pub fn money_grouped(amount: Agorot) -> String {
-    let text = money(amount);
+/// Agorot in a sentence she reads (an alert, a step of the process): thousands apart, as the
+/// page shows money (`moneyNumber`): `1,650`, `12,500.50`, `-1,650`.
+fn money_text(amount: i64) -> String {
+    let text = plain_money(amount);
     let (sign, rest) = text
         .strip_prefix('-')
         .map_or(("", text.as_str()), |r| ("-", r));
@@ -1322,6 +1356,19 @@ pub fn money_grouped(amount: Agorot) -> String {
         Some(p) => format!("{sign}{grouped}.{p}"),
         None => format!("{sign}{grouped}"),
     }
+}
+
+/// Agorot as she reads them: `450`, `450.50` (the ₪ is the caller's).
+#[must_use]
+pub fn money(amount: Agorot) -> String {
+    plain_money(i64::from(amount))
+}
+
+/// Agorot as a message to the family writes them: thousands apart, `1,650`, `12,500.50` (the
+/// ₪ is the caller's). The same as the page shows money (`moneyNumber`).
+#[must_use]
+pub fn money_grouped(amount: Agorot) -> String {
+    money_text(i64::from(amount))
 }
 
 /// What the clinic is owed in all: the sum of what each family still owes. A family that

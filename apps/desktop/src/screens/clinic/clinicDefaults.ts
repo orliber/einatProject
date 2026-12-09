@@ -24,6 +24,23 @@ export const PLACEHOLDERS = [
 
 export type Placeholder = (typeof PLACEHOLDERS)[number]["token"];
 
+/** The first word in braces of a message that is not a placeholder ("{תאריכ}"): `{` and the
+ *  nearest `}` after it, with no brace or line break between them (the core's `unknown_placeholder`). */
+export function unknownPlaceholder(text: string): string | null {
+  for (const m of text.matchAll(/\{[^{}\n]*\}/g)) {
+    if (!PLACEHOLDERS.some((p) => p.token === m[0])) return m[0];
+  }
+  return null;
+}
+
+/** Why a message text cannot be kept, in the core's words; `null` when it can. `label`: "נוסח התזכורת" or "נוסח הודעת התשלום". */
+export function messageTextProblem(text: string, label: string, required: boolean): string | null {
+  if (required && text.trim() === "") return `${label} ריק. צריך לכתוב בו את ההודעה להורים.`;
+  const unknown = unknownPlaceholder(text);
+  return unknown === null ? null
+    : `ב${label} כתוב "${unknown}", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: ${PLACEHOLDERS.map((p) => p.token).join(", ")}.`;
+}
+
 /** The values of the preview: plainly invented, so nobody takes them for a family of hers. */
 export function sampleValues(place: string): Record<Placeholder, string> {
   return {

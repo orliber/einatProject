@@ -1192,6 +1192,20 @@ describe("supervision, what not to forget, and recordings (D-207, D-208)", () =>
     expect(revoked).toHaveBeenCalledWith(src);
   });
 
+  it("a file named in English is kept apart from the Hebrew line it is in", async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:invented"), revokeObjectURL: vi.fn() });
+    const { user } = await openClinic();
+    await within(todays()).findByRole("button", { name: "תמר" });
+    await fromMenu(user, rowOf("תמר"), "לכתוב סיכום");
+    const dialog = await screen.findByRole("dialog", { name: "סיכום מפגש אבחון" });
+    await within(dialog).findByLabelText("רשומה");
+    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File([new Uint8Array([1, 2, 3])], "fake.m4a", { type: "audio/mp4" }));
+    const name = await within(dialog).findByText("fake.m4a", {}, { timeout: 8000 });
+    expect(name.tagName).toBe("BDI");
+    expect(name.parentElement).toHaveTextContent(/^fake\.m4a · \d\d\.\d\d\.\d{4}/);
+  });
+
   it("writing the summary, what not to forget goes onto the patient's next planned visit", async () => {
     const { user, requests, notes } = await openClinic();
     await within(todays()).findByRole("button", { name: "תמר" });
