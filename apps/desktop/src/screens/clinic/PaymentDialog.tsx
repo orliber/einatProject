@@ -60,8 +60,10 @@ export function PaymentDialog({ patientId, today, due, amount, about, method, du
 
   async function submit() {
     const agorot = parseMoney(form.amount);
-    if (agorot === null) return setError(moneyProblem(form.amount) ?? "צריך לכתוב סכום בשקלים, למשל 450.");
-    if (agorot === 0) return setError("צריך לכתוב סכום גדול מאפס, בשקלים. למשל 450.");
+    const none = "צריך לכתוב סכום גדול מאפס, בשקלים. למשל 450.";
+    // Nothing or zero: a sum is missing. Anything else typed is said for what it is (too large, too many agorot, not a number).
+    if (agorot === 0 || form.amount.trim() === "") return setError(none);
+    if (agorot === null) return setError(moneyProblem(form.amount) ?? none);
     // A wrong date (or one that has not come yet) is not "no date": the box says what is
     // wrong, and the focus goes to it; nothing is added below.
     if (dateBad) {
