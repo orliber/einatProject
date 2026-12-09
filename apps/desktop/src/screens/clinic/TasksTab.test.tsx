@@ -103,6 +103,21 @@ describe("the follow-ups tab", () => {
     expect(went[went.length - 1]).toMatchObject({ name: "clinic", tab: "patients" });
   });
 
+  it("“לכתוב סיכום” on a visit of an earlier day opens its summary, not only the child's card", async () => {
+    const { user, went } = await openOn(TASKS);
+    await ready();
+    const box = within(needs()).getByRole("region", { name: /^פגישה בלי סיכום: / });
+    const line = within(box).getAllByRole("button", { name: "לכתוב סיכום" })[0] as HTMLElement;
+    const day = /מיום (\d\d\.\d\d\.\d{4})/.exec(line.closest("li")?.textContent ?? "")?.[1];
+    expect(day).toBeDefined();
+    expect(day).not.toBe("15.11.2026");
+    const before = went.length;
+    await user.click(line);
+    const dialog = await screen.findByRole("dialog", { name: /^סיכום / });
+    expect(dialog).toHaveTextContent(`${day ?? ""},`);
+    expect(went).toHaveLength(before);
+  });
+
   it("shows her follow-ups by when they are due, the late ones first", async () => {
     await openOn(TASKS);
     await ready();

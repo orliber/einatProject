@@ -19,8 +19,11 @@ import { lineWaits, NextVisitRemember, nextPlanned, useAddToNext } from "./Remem
 
 export interface NoteDialogProps {
   patientId: string;
-  /** The visit the note documents; without it (and without `noteId`) it is a note on its own. */
+  /** The visit the note documents; without it (and without `visitId` or `noteId`) it is a note on its own. */
   visit?: Visit;
+  /** The visit the note documents, by its id, when only that is known (an alert about a visit
+   *  of an earlier day): it is read from the patient's card. */
+  visitId?: string;
   /** An existing note to open (from the card's list of notes). */
   noteId?: string;
   onClose: () => void;
@@ -47,9 +50,19 @@ export function NoteDialog(props: NoteDialogProps) {
       </Dialog>
     );
   }
+  const byId = props.visitId === undefined ? undefined : card.data.visits.find((v) => v.visit.id === props.visitId)?.visit;
+  // A visit asked for by its id that the card no longer has is not written as a note on its own.
+  if (props.visit === undefined && props.visitId !== undefined && byId === undefined) {
+    return (
+      <Dialog title="סיכום פגישה" onClose={props.onClose}>
+        <ReadError error="הפגישה לא נמצאה. ייתכן שכבר נמחקה." retry={reload} />
+      </Dialog>
+    );
+  }
+  const asked = props.visit ?? byId;
   // One note for a visit: opening a visit that has one opens that one.
-  const note = card.data.notes.find((n) => (props.noteId ? n.id === props.noteId : props.visit !== undefined && n.visit_id === props.visit.id)) ?? null;
-  const visit = props.visit ?? card.data.visits.find((v) => v.visit.id === note?.visit_id)?.visit ?? null;
+  const note = card.data.notes.find((n) => (props.noteId ? n.id === props.noteId : asked !== undefined && n.visit_id === asked.id)) ?? null;
+  const visit = asked ?? card.data.visits.find((v) => v.visit.id === note?.visit_id)?.visit ?? null;
   // The form keeps what she types: a fresh answer about the card (after a save, or as a minute
   // passes) never starts it over. It reads the stored note once, when it opens.
   return <NoteForm {...props} card={card.data} note={note} visit={visit} templates={settings.data.note_templates} today={now.date} minute={now.minute} />;

@@ -90,6 +90,8 @@ type Open =
   | { kind: "delete"; task: ClinicTask }
   | { kind: "visit"; view: VisitView }
   | { kind: "note"; patientId: string; visit: Visit }
+  /** The note of a visit that is not on today's page (an alert about an earlier day): read from the card. */
+  | { kind: "noteOf"; patientId: string; visitId: string }
   | null;
 
 // ------------------------------------------------------------------ the tab
@@ -118,12 +120,15 @@ export function TasksTab() {
   const alerts = overview.data?.alerts;
   const byKind = useMemo(() => alertGroups(alerts ?? []), [alerts]);
 
-  /** An alert about a visit: its note or the visit itself when it is on today's page, else the card. */
+  /** An alert about a visit: its note (read from the card when the visit is of an earlier day), or the visit itself when it is on today's page, else the card. */
   function openAlertVisit(alert: Alert, visitId: string) {
     const o = overview.data;
     const view = o ? [...o.visits, ...o.next_visits].find((v) => v.visit.id === visitId) : undefined;
     if (view && view.visit.patient_id !== null) {
       setOpen(alert.kind === "no_note" ? { kind: "note", patientId: view.visit.patient_id, visit: view.visit } : { kind: "visit", view });
+    } else if (alert.kind === "no_note" && alert.patient_id !== null) {
+      // "לכתוב סיכום" on a visit of an earlier day: the summary itself, not only the card.
+      setOpen({ kind: "noteOf", patientId: alert.patient_id, visitId });
     } else if (alert.patient_id !== null) {
       nav.openPatient(alert.patient_id);
     }
@@ -199,6 +204,7 @@ export function TasksTab() {
       )}
       {open?.kind === "visit" && <VisitDialog view={open.view} onClose={() => setOpen(null)} />}
       {open?.kind === "note" && <NoteDialog patientId={open.patientId} visit={open.visit} onClose={() => setOpen(null)} />}
+      {open?.kind === "noteOf" && <NoteDialog patientId={open.patientId} visitId={open.visitId} onClose={() => setOpen(null)} />}
     </div>
   );
 }

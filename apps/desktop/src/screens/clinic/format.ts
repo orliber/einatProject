@@ -241,6 +241,13 @@ export function todayCountWords(total: number, after: number): string {
   return `${head} · ${after === 1 ? "אחת" : after} אחרי עכשיו`;
 }
 
+/** The numbers of `todayCountWords` for a day's visits: only meetings count, not time she kept
+ *  for herself and not a cancelled visit; `after`: those that begin after `minute`. */
+export function todayCounts(visits: readonly Visit[], minute: number): { total: number; after: number } {
+  const real = visits.filter((v) => !ownVisit(v) && v.status !== "cancelled");
+  return { total: real.length, after: real.filter((v) => v.start > minute).length };
+}
+
 /** How soon a visit is, as it is said: "בעוד דקה", "בעוד 48 דקות", "בעוד שעה", "בעוד שעה ודקה",
  *  "בעוד שעה ו-15 דקות", "בעוד שעתיים", "בעוד שעתיים ו-5 דקות", "בעוד 3 שעות", "בעוד 3 שעות
  *  ו-15 דקות". Never "1 דקות" or "2:35 שעות" (a visit's length may read so, a sentence does
