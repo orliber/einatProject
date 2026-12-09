@@ -36,7 +36,9 @@ fn words(docx: &[u8]) -> String {
 }
 
 fn export(core: &mut Core, case: &str, parents: Option<ParentsOptions>) -> (Vec<u8>, ExportCheck) {
-    let job = core.begin_export_report_as(case, None, parents).unwrap();
+    let job = core
+        .begin_export_report_as(case, None, parents, true)
+        .unwrap();
     core.finish_export(job.run()).unwrap()
 }
 

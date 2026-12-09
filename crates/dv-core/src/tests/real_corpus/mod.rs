@@ -1006,9 +1006,9 @@ fn export(b: &mut Bench, core: &mut Core, case: &str, c: &Case) -> String {
         });
         let t = Instant::now();
         let job = if pdf {
-            core.begin_export_pdf_as(case, None, opts)
+            core.begin_export_pdf_as(case, None, opts, true)
         } else {
-            core.begin_export_report_as(case, None, opts)
+            core.begin_export_report_as(case, None, opts, true)
         };
         let job = match job {
             Ok(j) => j,

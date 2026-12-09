@@ -150,7 +150,11 @@ fn export_needs_approved_paragraphs_and_restores_names() {
     };
     core.save_scores(&case, None, &sheet).unwrap();
     assert_eq!(core.check_export(&case).unwrap().score_tables, 1);
-    let bytes = core.export_report(&case, None).unwrap();
+    // The appendix as she asks for it in the dialog (off by default since 2026-12-09).
+    let job = core
+        .begin_export_report_as(&case, None, None, true)
+        .unwrap();
+    let (bytes, _) = core.finish_export(job.run()).unwrap();
     let doc = read_docx_text(&bytes);
     assert!(
         doc.contains("נספח: טבלאות ציונים") && doc.contains("הבנה מילולית (VCI)"),

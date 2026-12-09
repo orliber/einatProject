@@ -150,8 +150,8 @@ export type Commands = {
   edit_paragraph: { args: { caseId: string; draftId: string; text: string; openedWith: string | null }; returns: boolean };
   export_income: { args: { period: string }; returns: string };
   export_letter: { args: { caseId: string; audience: string; password: string | null }; returns: string };
-  export_pdf: { args: { caseId: string; password: string | null; parents: ParentsOptions | null }; returns: string };
-  export_report: { args: { caseId: string; password: string | null; parents: ParentsOptions | null }; returns: string };
+  export_pdf: { args: { caseId: string; password: string | null; parents: ParentsOptions | null; appendix: boolean | null }; returns: string };
+  export_report: { args: { caseId: string; password: string | null; parents: ParentsOptions | null; appendix: boolean | null }; returns: string };
   export_security_pdf: { args: undefined; returns: string };
   find_name_matches: { args: { caseId: string | null; names: Array<string> }; returns: Array<NameMatch> };
   folders: { args: undefined; returns: Array<Folder> };

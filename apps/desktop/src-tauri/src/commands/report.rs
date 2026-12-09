@@ -191,7 +191,10 @@ pub(crate) async fn export_report(
     case_id: String,
     password: Option<String>,
     parents: Option<ParentsOptions>,
+    appendix: Option<bool>,
 ) -> Res<String> {
+    // The score tables' appendix only when she ticked it (off when not said).
+    let appendix = appendix.unwrap_or(false);
     let dir = export_dir(&app).await?;
     let password = password
         .filter(|p| !p.is_empty())
@@ -200,7 +203,12 @@ pub(crate) async fn export_report(
     let (bytes, check, record) = off_lock(
         &state,
         move |c| {
-            c.begin_export_report_as(&case_id, password.as_deref().map(String::as_str), parents)
+            c.begin_export_report_as(
+                &case_id,
+                password.as_deref().map(String::as_str),
+                parents,
+                appendix,
+            )
         },
         |job| job.run(),
         |c, exported| c.take_export(exported),
@@ -272,14 +280,24 @@ pub(crate) async fn export_pdf(
     case_id: String,
     password: Option<String>,
     parents: Option<ParentsOptions>,
+    appendix: Option<bool>,
 ) -> Res<String> {
+    // The score tables' appendix only when she ticked it (off when not said).
+    let appendix = appendix.unwrap_or(false);
     let dir = export_dir(&app).await?;
     let password = password
         .filter(|p| !p.is_empty())
         .map(zeroize::Zeroizing::new);
     let (bytes, check, record) = off_lock(
         &state,
-        move |c| c.begin_export_pdf_as(&case_id, password.as_deref().map(String::as_str), parents),
+        move |c| {
+            c.begin_export_pdf_as(
+                &case_id,
+                password.as_deref().map(String::as_str),
+                parents,
+                appendix,
+            )
+        },
         |job| job.run(),
         |c, exported| c.take_export(exported),
     )
