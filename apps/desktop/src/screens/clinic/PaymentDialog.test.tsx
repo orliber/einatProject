@@ -142,6 +142,92 @@ describe("“לרשום תקבול” from a visit's row", () => {
   });
 });
 
+describe("what the payment box checks before it records", () => {
+  async function openPayment() {
+    const opened = await openToday();
+    const { user, today, requests } = opened;
+    const row = within(today).getAllByRole("listitem").find((li) => within(li).queryByRole("button", { name: "התקיימה" })) as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "התקיימה" }));
+    await within(row).findByRole("button", { name: "לכתוב סיכום" });
+    await waitFor(() => expect(requests().filter((r) => r.op === "overview").length).toBeGreaterThan(1));
+    const open = async () => {
+      await user.click(within(row).getByRole("button", { name: /^עוד פעולות לפגישה/ }));
+      await user.click(await screen.findByRole("menuitem", { name: "לרשום תקבול" }));
+      return screen.findByRole("dialog", { name: "תקבול חדש" });
+    };
+    const saved = () => requests().filter((r) => r.op === "save_payment").length;
+    return { ...opened, open, saved };
+  }
+
+  it("refuses a date that has not come yet, and says only what the date box says", async () => {
+    const { user, open, saved } = await openPayment();
+    const dialog = await open();
+    const date = within(dialog).getByLabelText("תאריך");
+    await user.clear(date);
+    await user.type(date, "01.01.2027");
+    await user.click(within(dialog).getByRole("button", { name: "רישום התקבול" }));
+    expect(await within(dialog).findByText("התאריך עוד לא הגיע")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("צריך לכתוב את תאריך התקבול");
+    expect(date).toHaveFocus();
+    expect(saved()).toBe(0);
+  });
+
+  it("a date typed wrong says \u201cתאריך לא תקין\u201d once, without \u201cצריך לכתוב את התאריך\u201d", async () => {
+    const { user, open, saved } = await openPayment();
+    const dialog = await open();
+    const date = within(dialog).getByLabelText("תאריך");
+    await user.clear(date);
+    await user.type(date, "31.02.2026");
+    await user.click(within(dialog).getByRole("button", { name: "רישום התקבול" }));
+    expect(await within(dialog).findByText(/^תאריך לא תקין/)).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("צריך לכתוב את תאריך התקבול");
+    expect(saved()).toBe(0);
+  });
+
+  it("an amount that is not a sum says what is wrong with it, not \u201cגדול מאפס\u201d", async () => {
+    const { user, open, saved } = await openPayment();
+    const dialog = await open();
+    const amount = within(dialog).getByLabelText("סכום");
+    const errorFor = async (typed: string) => {
+      await user.clear(amount);
+      await user.type(amount, typed);
+      await user.click(within(dialog).getByRole("button", { name: "רישום התקבול" }));
+      return (await within(dialog).findByRole("alert")).textContent;
+    };
+    expect(await errorFor("100001")).toBe("הסכום גדול מדי. אפשר לרשום עד 100,000 ₪.");
+    expect(await errorFor("abc")).toBe("כותבים סכום במספרים, בשקלים, למשל 450 או 450.50.");
+    expect(await errorFor("600.123")).toBe("אפשר לכתוב עד שתי ספרות אחרי הנקודה (אגורות), למשל 450.50.");
+    // Zero is a sum, and only then is "greater than zero" what is wrong.
+    expect(await errorFor("0")).toBe("צריך לכתוב סכום גדול מאפס, בשקלים. למשל 450.");
+    expect(saved()).toBe(0);
+  });
+
+  it("a receipt number already recorded is pointed out, and recorded all the same if she says so", async () => {
+    const { user, open, saved, requests } = await openPayment();
+    let dialog = await open();
+    await user.type(within(dialog).getByLabelText("מספר קבלה"), "98765");
+    await user.click(within(dialog).getByRole("button", { name: "רישום התקבול" }));
+    await waitFor(() => expect(saved()).toBe(1));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "תקבול חדש" })).toBeNull());
+
+    dialog = await open();
+    await user.clear(within(dialog).getByLabelText("סכום"));
+    await user.type(within(dialog).getByLabelText("סכום"), "1");
+    await user.type(within(dialog).getByLabelText("מספר קבלה"), " 98765 ");
+    await user.click(within(dialog).getByRole("button", { name: "רישום התקבול" }));
+    const ask = await screen.findByRole("dialog", { name: "מספר הקבלה כבר רשום" });
+    expect(ask).toHaveTextContent("מספר הקבלה 98765 כבר רשום בתקבול מיום 15.11.2026.");
+    await user.click(within(ask).getByRole("button", { name: "ביטול" }));
+    expect(saved()).toBe(1);
+    await user.click(within(dialog).getByRole("button", { name: "רישום התקבול" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "מספר הקבלה כבר רשום" })).getByRole("button", { name: "לרשום בכל זאת" }));
+    // Then the balance is asked about as before: the family owes nothing now.
+    await user.click(within(await screen.findByRole("dialog", { name: "הסכום גבוה מהיתרה" })).getByRole("button", { name: "לרשום 1 ₪" }));
+    await waitFor(() => expect(saved()).toBe(2));
+    expect(requests().filter((r) => r.op === "receipt_used")).toHaveLength(3);
+  });
+});
+
 describe("the method the payment box opens on", () => {
   const pay = (date: string, method: Payment["method"], voided = false): Payment =>
     ({ id: date, patient_id: "p", date, amount: 100, method, receipt: "", payer: "", note: "", voided, void_reason: "" });

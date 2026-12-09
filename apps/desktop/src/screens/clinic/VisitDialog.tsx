@@ -126,6 +126,9 @@ export function VisitDialog(props: VisitDialogProps) {
   const [error, setError] = useState<string | null>(null);
   // The date box keeps what she types; a free time picked on another day starts it afresh.
   const [dateRev, setDateRev] = useState(0);
+  /** The date box holds a date typed wrong: it says so itself, and the form adds nothing. */
+  const [dateBad, setDateBad] = useState(false);
+  const [dateChecked, setDateChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** Set once the visit was saved and overlaps another: the dialog stays to say so. */
@@ -221,6 +224,14 @@ export function VisitDialog(props: VisitDialogProps) {
   }
 
   async function submit() {
+    // A wrong date is not "no date": the box says what is wrong ("תאריך לא תקין"), and the
+    // focus goes to it; "צריך לכתוב את תאריך הפגישה" is only for a box left empty.
+    if (dateBad) {
+      setDateChecked(true);
+      setError(null);
+      document.getElementById("visit-date")?.focus();
+      return;
+    }
     const visit = build();
     if (typeof visit === "string") {
       setError(visit);
@@ -314,7 +325,7 @@ export function VisitDialog(props: VisitDialogProps) {
 
         <div className="clinic-form-row">
           <Field id="visit-date" label="תאריך">
-            <DateField key={dateRev} id="visit-date" value={form.date} onChange={(date) => set({ date })} />
+            <DateField key={dateRev} id="visit-date" value={form.date} checked={dateChecked} onChange={(date, bad) => { set({ date }); setDateBad(bad); }} />
           </Field>
           <TimeField id="visit-start" label="שעת התחלה" value={form.start} onChange={(start) => set({ start })} />
           <TextField id="visit-minutes" label="משך (דקות)" value={form.minutes} dir="ltr" inputMode="numeric" className="clinic-narrow"
@@ -329,7 +340,10 @@ export function VisitDialog(props: VisitDialogProps) {
         {(!existing || existing.status === "planned") && (
           <FreeTimes from={form.date === "" ? now.date : form.date} minutes={Number(form.minutes)} skip={existing?.id ?? null} today={now.date}
             onPick={(slot) => {
-              if (slot.date !== form.date) setDateRev((n) => n + 1);
+              if (slot.date !== form.date) {
+                setDateRev((n) => n + 1);
+                setDateBad(false);
+              }
               set({ date: slot.date, start: formatTime(slot.start) });
             }} />
         )}

@@ -9,9 +9,10 @@ import { Dialog, ErrorLine } from "../../components/ui";
 import type { Payment } from "../../ipc/generated/Payment";
 import type { PayMethod } from "../../ipc/generated/PayMethod";
 import type { Visit } from "../../ipc/generated/Visit";
+import { clinicApi } from "../../ipc/clinic";
 import { usePatientCard, useSavePayment } from "./clinicData";
 import { formatDate, formatMoney, parseMoney, PAY_METHOD_LABEL, PAY_METHODS, VISIT_KIND_LABEL } from "./format";
-import { ConfirmDialog, Field, MoneyField, moneyText, SelectField, TextAreaField, TextField, useShownName } from "./parts";
+import { ConfirmDialog, Field, MoneyField, moneyProblem, moneyText, SelectField, TextAreaField, TextField, useShownName } from "./parts";
 
 const messageOf = (e: unknown, fallback: string) => (e as { message?: string }).message ?? fallback;
 
@@ -48,14 +49,48 @@ export function PaymentDialog({ patientId, today, due, amount, about, method, du
   const [error, setError] = useState<string | null>(null);
   /** An amount above what the family owes, waiting for her word (a zero too many is a typo). */
   const [over, setOver] = useState<number | null>(null);
+  /** A receipt number already on another payment (the date of that one), waiting for her word. */
+  const [twice, setTwice] = useState<{ agorot: number; date: string } | null>(null);
+  /** The date box holds a date typed wrong, or one still ahead: it says so itself. */
+  const [dateBad, setDateBad] = useState(false);
+  const [dateChecked, setDateChecked] = useState(false);
+  const [checking, setChecking] = useState(false);
   const set = (patch: Partial<typeof first>) => setForm((f) => ({ ...f, ...patch }));
   const owed = Math.max(due, 0);
 
   async function submit() {
     const agorot = parseMoney(form.amount);
-    if (agorot === null || agorot === 0) return setError("צריך לכתוב סכום גדול מאפס, בשקלים. למשל 450.");
+    if (agorot === null) return setError(moneyProblem(form.amount) ?? "צריך לכתוב סכום בשקלים, למשל 450.");
+    if (agorot === 0) return setError("צריך לכתוב סכום גדול מאפס, בשקלים. למשל 450.");
+    // A wrong date (or one that has not come yet) is not "no date": the box says what is
+    // wrong, and the focus goes to it; nothing is added below.
+    if (dateBad) {
+      setDateChecked(true);
+      setError(null);
+      document.getElementById("payment-date")?.focus();
+      return;
+    }
     if (form.date === "") return setError("צריך לכתוב את תאריך התקבול: יום.חודש.שנה.");
     setError(null);
+    // A receipt number given twice is most often a typo: she is told, and may record it all the same.
+    if (form.receipt.trim() !== "") {
+      setChecking(true);
+      try {
+        const date = await clinicApi.receiptUsed(form.receipt);
+        if (date !== null) {
+          setTwice({ agorot, date });
+          return;
+        }
+      } catch {
+        // Not knowing is not a reason to stop her: the number is only a warning.
+      } finally {
+        setChecking(false);
+      }
+    }
+    await afterReceipt(agorot);
+  }
+
+  async function afterReceipt(agorot: number) {
     if (dueKnown && agorot > owed) {
       setOver(agorot);
       return;
@@ -86,7 +121,7 @@ export function PaymentDialog({ patientId, today, due, amount, about, method, du
       footer={(close) => <>
         <span className="grow" />
         <button type="button" className="btn" onClick={close}>ביטול</button>
-        <button type="button" className="btn btn-primary" disabled={save.isPending} onClick={() => void submit()}>רישום התקבול</button>
+        <button type="button" className="btn btn-primary" disabled={save.isPending || checking} onClick={() => void submit()}>רישום התקבול</button>
       </>}>
       <div className="stack clinic-form">
         {about !== undefined && <p className="clinic-quiet">{about}</p>}
@@ -95,7 +130,7 @@ export function PaymentDialog({ patientId, today, due, amount, about, method, du
             {...(balanceHint !== undefined ? { hint: balanceHint } : {})} />
           <SelectField<PayMethod> id="payment-method" label="אמצעי תשלום" value={form.method} onChange={(method) => set({ method })}
             options={PAY_METHODS.map((m) => ({ value: m, label: PAY_METHOD_LABEL[m] }))} />
-          <Field id="payment-date" label="תאריך"><DateField id="payment-date" value={form.date} onChange={(date) => set({ date })} /></Field>
+          <Field id="payment-date" label="תאריך"><DateField id="payment-date" value={form.date} notAfterToday checked={dateChecked} onChange={(date, bad) => { set({ date }); setDateBad(bad); }} /></Field>
         </div>
         <div className="clinic-form-row">
           <TextField id="payment-receipt" label="מספר קבלה" value={form.receipt} maxLength={200} dir="ltr" className="grow fit-s"
@@ -106,6 +141,16 @@ export function PaymentDialog({ patientId, today, due, amount, about, method, du
         <TextAreaField id="payment-note" label="הערה (לא חובה)" value={form.note} rows={2} maxLength={4000} onChange={(note) => set({ note })} />
         <ErrorLine error={error} />
       </div>
+      {twice !== null && (
+        <ConfirmDialog title="מספר הקבלה כבר רשום" action="לרשום בכל זאת" onClose={() => setTwice(null)}
+          onConfirm={async () => {
+            const { agorot } = twice;
+            setTwice(null);
+            await afterReceipt(agorot);
+          }}>
+          <p>מספר הקבלה <bdi dir="ltr">{form.receipt.trim()}</bdi> כבר רשום בתקבול מיום {formatDate(twice.date)}. אם זו קבלה אחרת, כדאי לבדוק את המספר. לרשום את התקבול כמו שהוא?</p>
+        </ConfirmDialog>
+      )}
       {over !== null && (
         <ConfirmDialog title="הסכום גבוה מהיתרה" action={`לרשום ${formatMoney(over)}`} onClose={() => setOver(null)}
           onConfirm={async () => {

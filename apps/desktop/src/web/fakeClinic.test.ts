@@ -79,7 +79,7 @@ describe("the typed client", () => {
   it("has one function for every request the clinic takes", () => {
     expect(Object.keys(clinicApi).sort()).toEqual([
       "calendar", "caseChoices", "createCase", "deleteNote", "deleteRecording", "deleteTask", "deleteVisit", "diary", "erasePatient", "freeSlots", "history", "holidays",
-      "income", "insights", "linkCase", "message", "noteToCase", "overview", "patientCard", "patients", "proposePathway", "recording", "saveCharge", "saveNote",
+      "income", "insights", "linkCase", "message", "noteToCase", "overview", "patientCard", "patients", "proposePathway", "receiptUsed", "recording", "saveCharge", "saveNote",
       "savePathway", "savePatient", "savePayment", "saveRecording", "saveSettings", "saveTask", "saveVisit", "searchNotes", "settings", "starterTasks", "tasks", "voidCharge",
       "voidPayment",
     ]);
@@ -655,6 +655,17 @@ describe("alerts", () => {
     expect(view()?.has_note).toBe(true);
   });
 
+  it("a payment dated after tomorrow by the core's clock is refused, and a used receipt number is told", () => {
+    const { ask } = clinic(standInHost(), () => new Date("2026-11-15T10:00:00Z"));
+    const p = addPatient(ask);
+    expect(refusal(() => ask({ op: "save_payment", payment: payment(p.id, 100, "2026-11-17") }, "payment")).message).toContain("עוד לא הגיע");
+    ask({ op: "save_payment", payment: payment(p.id, 100, "2026-11-16") }, "payment");
+    const paid = ask({ op: "save_payment", payment: { ...payment(p.id, 100, "2026-11-02"), receipt: "7001" } }, "payment");
+    expect(ask({ op: "receipt_used", receipt: " 7001 ", except: "" }, "used")).toBe("2026-11-02");
+    expect(ask({ op: "receipt_used", receipt: "7001", except: paid.id }, "used")).toBeNull();
+    expect(ask({ op: "receipt_used", receipt: "", except: "" }, "used")).toBeNull();
+  });
+
   it("a debt is pointed out once the oldest uncovered charge is old enough", () => {
     const { ask } = clinic();
     const p = addPatient(ask);
@@ -1171,7 +1182,8 @@ describe("a value this version does not know (D-178)", () => {
 describe("what an erased card counted for stays, with no name (D-179)", () => {
   /** A card of 2018 whose retention period has passed by 2026, and the clock that says so. */
   function old() {
-    let now = new Date(Date.UTC(2018, 5, 20, 9, 0));
+    // After the last of its dates: a payment is never dated ahead of the core's clock.
+    let now = new Date(Date.UTC(2018, 6, 20, 9, 0));
     const c = clinic(standInHost(), () => now);
     const { ask } = c;
     const p = addPatient(ask, { name: "ותיק", birth_date: "1999-01-01", created_on: "2018-05-10" });
@@ -1244,8 +1256,11 @@ describe("what an erased card counted for stays, with no name (D-179)", () => {
     const { ask } = clinic(standInHost(), () => now);
     const p = addPatient(ask, { name: "ותיק", birth_date: "1999-01-01", created_on: "2018-05-10" });
     addVisit(ask, p.id, { status: "held", date: "2018-06-01" });
-    // A payment she wrote long ago with a date of this month by mistake, never corrected.
+    // A payment she wrote long ago with a date of this month by mistake, never corrected (a
+    // date still ahead is refused now; an older version let it through, so the clock moves for it).
+    now = new Date(Date.UTC(2026, 10, 1, 9, 0));
     ask({ op: "save_payment", payment: payment(p.id, 20_000, "2026-11-02") }, "payment");
+    now = new Date(Date.UTC(2018, 5, 20, 9, 0));
     const before = ask({ op: "overview", today: NOW }, "overview");
     expect(before).toMatchObject({ month_received: 20_000, total_due: 40_000 });
     // The retention period is counted from the newest date the card carries.

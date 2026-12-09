@@ -205,7 +205,13 @@ export function SelectField<T extends string>(props: {
 /** What is wrong with an amount as typed; `null` when it is one (or empty and that is allowed). */
 export function moneyProblem(text: string, optional = false): string | null {
   if (text.trim() === "") return optional ? null : "צריך לכתוב סכום.";
-  return parseMoney(text) === null ? "כותבים סכום בשקלים, למשל 450 או 450.50, עד 100,000." : null;
+  if (parseMoney(text) !== null) return null;
+  // Said as it is: a number with too many digits after the point, or above the most a
+  // payment can be, is not "not a sum".
+  const number = /^(\d[\d,]*)(?:\.(\d+))?$/.exec(text.replace(/[₪\s\u200e\u200f]/g, ""));
+  if (number && (number[2] ?? "").length > 2) return "אפשר לכתוב עד שתי ספרות אחרי הנקודה (אגורות), למשל 450.50.";
+  if (number && Number((number[1] ?? "").replace(/,/g, "")) >= 100_000) return "הסכום גדול מדי. אפשר לרשום עד 100,000 ₪.";
+  return "כותבים סכום במספרים, בשקלים, למשל 450 או 450.50.";
 }
 
 /** An amount in shekels, typed as text ("450", "450.50"). The caller keeps the text and reads

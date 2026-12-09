@@ -1187,6 +1187,13 @@ pub enum ClinicRequest {
         text: String,
         personal: bool,
     },
+    /// Whether a receipt number is already on a payment that was not voided: the payment
+    /// box warns, and records it all the same if she says so. `except`: the payment being
+    /// edited (empty for a new one). Read only: nothing is written or logged.
+    ReceiptUsed {
+        receipt: String,
+        except: String,
+    },
 }
 
 /// The answer to each [`ClinicRequest`].
@@ -1219,5 +1226,8 @@ pub enum ClinicReply {
     Insights(Box<Insights>),
     Found(NoteSearch),
     Sound(RecordingSound),
+    /// For [`ClinicRequest::ReceiptUsed`]: the date of a payment that already carries the
+    /// number; `None` when no payment does.
+    Used(Option<String>),
     Done,
 }

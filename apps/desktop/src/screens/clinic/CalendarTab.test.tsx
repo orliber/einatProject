@@ -268,6 +268,26 @@ describe("the week", () => {
     await waitFor(() => expect(visitsOf("יום רביעי, 18.11.2026")).toEqual(["08:00–09:30 איתי, מפגש אבחון, מתוכננת"]));
   });
 
+  it("a date typed wrong says “תאריך לא תקין” only, not “צריך לכתוב את תאריך הפגישה”", async () => {
+    const { user, saves } = await openCalendar();
+    await user.click(screen.getByRole("button", { name: "פגישה חדשה ביום רביעי, 18.11.2026" }));
+    const dialog = await visitDialog("פגישה חדשה");
+    await user.type(within(dialog).getByLabelText("מטופל"), "אית");
+    await user.click(await within(dialog).findByRole("option", { name: "איתי" }));
+    const date = within(dialog).getByLabelText("תאריך");
+    await user.clear(date);
+    await user.type(date, "32.11.2026");
+    await user.click(within(dialog).getByRole("button", { name: "קביעת הפגישה" }));
+    expect(await within(dialog).findByText(/^תאריך לא תקין/)).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("צריך לכתוב את תאריך הפגישה");
+    expect(date).toHaveFocus();
+    expect(saves()).toHaveLength(0);
+    // An empty box is still asked for in words.
+    await user.clear(date);
+    await user.click(within(dialog).getByRole("button", { name: "קביעת הפגישה" }));
+    expect(await within(dialog).findByText("צריך לכתוב את תאריך הפגישה: יום.חודש.שנה.")).toBeInTheDocument();
+  });
+
   it("a press on a visit opens it", async () => {
     const { user } = await openCalendar();
     await user.click(visit(/ איתי, פגישת היכרות/));

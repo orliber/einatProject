@@ -802,6 +802,12 @@ impl Core {
             ClinicRequest::SearchNotes { text, personal } => {
                 self.clinic_search_notes(&text, personal)
             }
+            ClinicRequest::ReceiptUsed { receipt, except } => {
+                let payments: Vec<Payment> = all(self.vault_ref()?)?;
+                Ok(ClinicReply::Used(rules::receipt_used(
+                    &payments, &receipt, &except,
+                )))
+            }
             ClinicRequest::Insights {
                 today,
                 from_month,
@@ -2177,6 +2183,17 @@ impl Core {
         payment.voided = false;
         payment.void_reason = String::new();
         rules::validate_payment(&payment).map_err(refusal)?;
+        // Money is recorded once it came: a day still ahead is a typo. The request carries no
+        // "today", so the day is the core's own clock (UTC), and her local day can be one
+        // ahead of it (as for a birth date). A stored date that was not changed stays.
+        let latest = rules::add_days(&iso(today()), 1);
+        if stored
+            .as_ref()
+            .is_none_or(|stored| stored.date != payment.date)
+            && latest.is_some_and(|latest| payment.date > latest)
+        {
+            return refuse("התאריך של התקבול עוד לא הגיע. כותבים את היום שבו הכסף התקבל.");
+        }
         // Money never moves between cards (D-177): the mistake is voided and written again.
         if stored
             .as_ref()

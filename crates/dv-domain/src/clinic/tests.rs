@@ -5442,3 +5442,20 @@ fn a_search_is_at_least_two_letters_answers_with_fifty_and_skips_a_note_without_
         .hits
         .is_empty());
 }
+
+#[test]
+fn a_receipt_number_is_used_by_a_live_payment_other_than_the_one_edited() {
+    let mut first = payment("a", "2026-11-03", 100);
+    first.receipt = "7001".to_owned();
+    let mut voided = payment("b", "2026-11-01", 100);
+    voided.receipt = "7001".to_owned();
+    voided.voided = true;
+    let payments = [first, voided];
+    assert_eq!(
+        receipt_used(&payments, "  7001 ", "").as_deref(),
+        Some("2026-11-03")
+    );
+    assert_eq!(receipt_used(&payments, "7001", "a"), None);
+    assert_eq!(receipt_used(&payments, "07001", ""), None);
+    assert_eq!(receipt_used(&payments, " ", ""), None);
+}

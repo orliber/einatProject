@@ -470,6 +470,22 @@ pub fn normalize_payment(mut payment: Payment) -> Payment {
     payment
 }
 
+/// The date of a payment, other than `except`, that already carries `receipt` and was not
+/// voided (the oldest one); `None` for an empty number or one no payment has. Numbers are
+/// compared as written, spaces aside ("0101" is not "101").
+#[must_use]
+pub fn receipt_used(payments: &[Payment], receipt: &str, except: &str) -> Option<String> {
+    let receipt = clean_line(receipt);
+    if receipt.is_empty() {
+        return None;
+    }
+    payments
+        .iter()
+        .filter(|p| !p.voided && p.id != except && clean_line(&p.receipt) == receipt)
+        .map(|p| p.date.clone())
+        .min()
+}
+
 #[must_use]
 pub fn normalize_charge(mut charge: Charge) -> Charge {
     charge.date = charge.date.trim().to_owned();

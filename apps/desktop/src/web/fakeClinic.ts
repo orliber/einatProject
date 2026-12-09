@@ -493,6 +493,12 @@ export class FakeClinic {
         return { kind: "tasks", data: this.starterTasks(r.patient_id, this.today(r.today)) };
       case "search_notes":
         return { kind: "found", data: this.searchNotes(r.text, r.personal) };
+      case "receipt_used": {
+        // The core's `receipt_used`: the oldest payment, not voided and not `except`, with the number.
+        const receipt = cleanLine(r.receipt);
+        const dates = receipt === "" ? [] : this.payments.filter((p) => !p.voided && p.id !== r.except && cleanLine(p.receipt) === receipt).map((p) => p.date).sort();
+        return { kind: "used", data: dates[0] ?? null };
+      }
       case "insights": {
         const today = this.today(r.today);
         const data = fakeInsights(
@@ -1487,6 +1493,8 @@ export class FakeClinic {
     short(saved.receipt, "מספר קבלה");
     short(saved.payer, "מי שילם");
     long(saved.note, "הערה");
+    // Money is recorded once it came (the core's clock, and her day may be one ahead of it).
+    need((old !== null && old.date === saved.date) || saved.date <= addDays(this.coreDay(), 1), "התאריך של התקבול עוד לא הגיע. כותבים את היום שבו הכסף התקבל.");
     // Money never moves between cards (D-177): the mistake is voided and written again.
     need(old === null || old.patient_id === saved.patient_id, "אי אפשר להעביר תקבול למטופל אחר. אפשר לבטל את התקבול הזה, לכתוב למה, ולרשום תקבול חדש בכרטיס הנכון.");
     need(this.patients.some((p) => p.id === saved.patient_id), NO_PATIENT);
