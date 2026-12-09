@@ -45,6 +45,9 @@ export function ExportDialog({ api, onClose, letter }: { api: CaseApi; onClose: 
   const [parents, setParents] = useState(false);
   // Off every time the dialog opens: numbers go to the parents only when she says so here.
   const [numbers, setNumbers] = useState(false);
+  // Off every time the dialog opens: the score tables go at the end only when she asks here
+  // (Einat, 2026-12-09).
+  const [appendix, setAppendix] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** The file made, with what it is: what was chosen when she pressed, not what is chosen now. */
@@ -93,7 +96,8 @@ export function ExportDialog({ api, onClose, letter }: { api: CaseApi; onClose: 
     const forThem = parents && !letter;
     try {
       const version = parents ? { show_numbers: numbers } : null;
-      const path = await timed("export", letter ? ipc.exportLetter(api.caseId, letter, null) : pdf ? ipc.exportPdf(api.caseId, null, version) : ipc.exportReport(api.caseId, null, version), exportKind);
+      const withTables = appendix && !parents;
+      const path = await timed("export", letter ? ipc.exportLetter(api.caseId, letter, null) : pdf ? ipc.exportPdf(api.caseId, null, version, withTables) : ipc.exportReport(api.caseId, null, version, withTables), exportKind);
       setSaved({ path, parents: forThem });
     } catch (e) {
       setError(fail(e as never));
@@ -199,8 +203,10 @@ export function ExportDialog({ api, onClose, letter }: { api: CaseApi; onClose: 
               )}
               {check.score_tables > 0 && !forParents && (
                 <li className="ok">
-                  <span aria-hidden="true">✓</span>
-                  <span>{check.score_tables === 1 ? "טבלת הציונים תצורף כנספח" : `${check.score_tables} טבלאות ציונים יצורפו כנספח`}</span>
+                  <Switch id="score-appendix" label="לצרף נספח טבלאות ציונים" checked={appendix} disabled={busy} onChange={setAppendix}
+                    hint={appendix
+                      ? (check.score_tables === 1 ? "טבלת הציונים תצורף בסוף הדוח." : `${check.score_tables} טבלאות ציונים יצורפו בסוף הדוח.`)
+                      : "בלי נספח: הציונים מופיעים רק במה שכתבת בדוח."} />
                 </li>
               )}
               {check.blocking.length === 0 ? (

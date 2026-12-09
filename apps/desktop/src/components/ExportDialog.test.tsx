@@ -62,7 +62,19 @@ describe("ExportDialog", () => {
     const { calls, user } = setup();
     await user.click(await screen.findByRole("button", { name: "הפקת הדוח" }));
     await screen.findByText("הדוח מוכן");
-    expect(calls.find((c) => c.cmd === "export_report")?.args).toMatchObject({ caseId: "c1", parents: null });
+    expect(calls.find((c) => c.cmd === "export_report")?.args).toMatchObject({ caseId: "c1", parents: null, appendix: false });
+  });
+
+  it("the score tables' appendix is off every time, and goes only when she turns it on (Word and PDF)", async () => {
+    const { calls, user } = setup({ score_tables: 2 });
+    const toggle = await screen.findByRole("switch", { name: "לצרף נספח טבלאות ציונים" });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("בלי נספח: הציונים מופיעים רק במה שכתבת בדוח.")).toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.getByText("2 טבלאות ציונים יצורפו בסוף הדוח.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "הפקת הדוח" }));
+    await screen.findByText("הדוח מוכן");
+    expect(calls.find((c) => c.cmd === "export_report")?.args).toMatchObject({ parents: null, appendix: true });
   });
 
   it("a [חסר: …] mark left in the report is said, and the green line is not; no folder is promised", async () => {
@@ -87,7 +99,7 @@ describe("ExportDialog", () => {
     // What the version leaves out is said, not done in silence.
     expect(screen.getByText(/2 משפטים הושמטו כי היה בהם מספר שנראה כמו ציון/)).toBeInTheDocument();
     expect(fileName()).toBe("דוח אבחון TEST-0002 - להורים.docx");
-    expect(screen.queryByText(/טבלת הציונים תצורף כנספח/)).toBeNull();
+    expect(screen.queryByRole("switch", { name: "לצרף נספח טבלאות ציונים" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "הפקת הגרסה להורים" }));
     await screen.findByText("הגרסה להורים מוכנה");
     expect(calls.find((c) => c.cmd === "export_report")?.args).toMatchObject({ parents: { show_numbers: false } });

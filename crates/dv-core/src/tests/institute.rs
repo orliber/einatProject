@@ -388,3 +388,39 @@ fn the_reports_heading_writes_the_age_in_words() {
     assert!(doc.contains("5 שנים ו-4 חודשים"), "{doc}");
     assert!(!doc.contains("5:4"), "{doc}");
 }
+
+/// The score tables' appendix only when she ticks it (Einat, 2026-12-09): off by default, in
+/// Word and in the PDF's builder alike; the dialog still counts the tables.
+#[test]
+fn the_score_tables_appendix_is_printed_only_when_she_asks() {
+    let (_dir, mut core, case) = setup(None);
+    core.add_own_paragraph(&case, "referral", "ההורים של אלון פנו בשל קושי במעברים.")
+        .unwrap();
+    let sheet = dv_domain::ScoreSheet {
+        instrument: "wppsi_iv".into(),
+        module: String::new(),
+        cutoff: None,
+        entries: vec![dv_domain::ScoreEntry {
+            measure: "vci".into(),
+            value: 104.0,
+            note: String::new(),
+        }],
+        notes: String::new(),
+        basis: None,
+        rater: None,
+        validity: None,
+    };
+    core.save_scores(&case, None, &sheet).unwrap();
+    assert_eq!(core.check_export(&case).unwrap().score_tables, 1);
+    let without = read_docx_text(&core.export_report(&case, None).unwrap());
+    assert!(!without.contains("נספח"), "{without}");
+    let job = core
+        .begin_export_report_as(&case, None, None, true)
+        .unwrap();
+    let (bytes, _) = core.finish_export(job.run()).unwrap();
+    let with = read_docx_text(&bytes);
+    assert!(
+        with.contains("נספח") && with.contains("הבנה מילולית"),
+        "{with}"
+    );
+}
