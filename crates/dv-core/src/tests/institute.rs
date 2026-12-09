@@ -377,3 +377,14 @@ fn the_two_raters_of_a_questionnaire_are_compared_in_both_sheets() {
         people_before
     );
 }
+
+/// The report's heading writes the age in words, never "5:4" (Einat, 2026-12-09).
+#[test]
+fn the_reports_heading_writes_the_age_in_words() {
+    let (_dir, mut core, case) = setup(None);
+    core.add_own_paragraph(&case, "referral", "ההורים של אלון פנו בשל קושי במעברים.")
+        .unwrap();
+    let doc = read_docx_text(&core.export_report(&case, None).unwrap());
+    assert!(doc.contains("5 שנים ו-4 חודשים"), "{doc}");
+    assert!(!doc.contains("5:4"), "{doc}");
+}
