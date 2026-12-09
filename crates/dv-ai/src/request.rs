@@ -396,7 +396,7 @@ pub fn build_section_request(
         input.section_title, input.section_key
     )];
     if let Some(age) = &input.age {
-        parts.push(format!("בעת האבחון: {age} (שנים:חודשים)"));
+        parts.push(format!("בעת האבחון: {age}"));
     }
     if let Some(g) = input.gender {
         parts.push(match g {
@@ -670,7 +670,7 @@ mod tests {
         SectionInput {
             section_key: "kindergarten".into(),
             section_title: "מסגרת חינוכית".into(),
-            age: Some("5:4".into()),
+            age: Some("5 שנים ו-4 חודשים".into()),
             gender: Some(GrammaticalGender::Male),
             sources: vec![TaggedInput {
                 input_id: "abc".into(),

@@ -99,7 +99,7 @@ export function AgeField(props: { idPrefix: string; years: string; months: strin
           <label htmlFor={m}>חודשים</label>
         </span>
         <span className="age-words" aria-live="polite">
-          {problem ? <span className="error">{problem}</span> : age ?<>= {ageWords(age)} <span className="muted">({age.years}:{age.months})</span></> : null}
+          {problem ? <span className="error">{problem}</span> : age ? <>= {ageWords(age)}</> : null}
         </span>
       </div>
       {!calc ? (
@@ -117,7 +117,7 @@ export function AgeField(props: { idPrefix: string; years: string; months: strin
           <div className="age-calc-result">
             {computed ? (
               <>
-                <span className="small" role="status">הגיל {computed.years}:{computed.months} הוזן בשדות.</span>
+                <span className="small" role="status">הגיל {ageWords(computed)} הוזן בשדות.</span>
                 <button type="button" className="btn btn-small btn-primary"
                   onClick={() => { before.current = null; setCalc(false); setBirth(""); }}>
                   סיום

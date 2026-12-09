@@ -1471,7 +1471,7 @@ impl Core {
             let severity = (section.key == "dsm" && !points && letter.is_none())
                 .then(|| dv_domain::dsm_request(meta.dsm_outcome, meta.dsm_severity.as_ref()));
             Texts::Section(Box::new(SectionRead {
-                age: meta.age.map(dv_domain::Age::display),
+                age: meta.age.map(dv_domain::Age::in_words),
                 gender: meta.child_gender,
                 trim_title,
                 sources,

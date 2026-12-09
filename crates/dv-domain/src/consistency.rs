@@ -25,7 +25,12 @@ pub fn check_age(text: &str, age: Option<Age>) -> Vec<String> {
             (written - entered).abs() > 1
         };
         if wrong {
-            let line = format!("כתוב גיל {years}:{months}, ובפרטי התיק {}", age.display());
+            // Both in words, as the report writes an age (Einat, 2026-12-09).
+            let line = format!(
+                "כתוב גיל {}, ובפרטי התיק {}",
+                crate::Age { years, months }.in_words(),
+                age.in_words()
+            );
             if !out.contains(&line) {
                 out.push(line);
             }
@@ -519,7 +524,7 @@ mod tests {
         // The same figures after a word for an age are one.
         assert_eq!(
             check_age("הילד, בן 8:10, הגיע.", AGE),
-            vec!["כתוב גיל 8:10, ובפרטי התיק 5:4".to_owned()]
+            vec!["כתוב גיל 8 שנים ו-10 חודשים, ובפרטי התיק 5 שנים ו-4 חודשים".to_owned()]
         );
         assert_eq!(check_age("(בגיל 8:10) נבדק.", AGE).len(), 1);
         assert_eq!(check_age("כבת 6;2.", AGE).len(), 1);
@@ -529,7 +534,7 @@ mod tests {
     fn another_age_is_pointed_out_once() {
         assert_eq!(
             check_age("גלעד, בן 6:2, הופנה. בגיל 6:2 הוא...", AGE),
-            vec!["כתוב גיל 6:2, ובפרטי התיק 5:4".to_owned()]
+            vec!["כתוב גיל 6 שנים וחודשיים, ובפרטי התיק 5 שנים ו-4 חודשים".to_owned()]
         );
         assert_eq!(
             check_age("הילד, בן 4 שנים ו-11 חודשים, שיתף פעולה.", AGE).len(),
@@ -551,13 +556,13 @@ mod tests {
         ] {
             assert_eq!(
                 check_age(text, AGE),
-                vec!["כתוב גיל 6:2, ובפרטי התיק 5:4".to_owned()],
+                vec!["כתוב גיל 6 שנים וחודשיים, ובפרטי התיק 5 שנים ו-4 חודשים".to_owned()],
                 "{text}"
             );
         }
         assert_eq!(
             check_age("גיל בעת המבחן: 4:11", AGE),
-            vec!["כתוב גיל 4:11, ובפרטי התיק 5:4".to_owned()]
+            vec!["כתוב גיל 4 שנים ו-11 חודשים, ובפרטי התיק 5 שנים ו-4 חודשים".to_owned()]
         );
     }
 
@@ -576,7 +581,7 @@ mod tests {
         assert_eq!(check_age("עד גיל 6:2 לא הצביע.", AGE).len(), 1);
         assert_eq!(
             check_age("הילד, בן 4:2, הופנה.", AGE),
-            vec!["כתוב גיל 4:2, ובפרטי התיק 5:4".to_owned()]
+            vec!["כתוב גיל 4 שנים וחודשיים, ובפרטי התיק 5 שנים ו-4 חודשים".to_owned()]
         );
         assert_eq!(check_age("גיל האבחון: 4:2", AGE).len(), 1);
     }

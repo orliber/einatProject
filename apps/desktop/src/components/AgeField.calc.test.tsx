@@ -17,7 +17,7 @@ describe("the age from a birth date", () => {
     fireEvent.change(screen.getByLabelText("תאריך לידה"), { target: { value: "20.05.2021" } });
     expect(screen.getByLabelText("שנים")).toHaveValue("5");
     expect(screen.getByLabelText("חודשים")).toHaveValue("4");
-    expect(screen.getByRole("status")).toHaveTextContent("הגיל 5:4 הוזן בשדות.");
+    expect(screen.getByRole("status")).toHaveTextContent("הגיל 5 שנים ו-4 חודשים הוזן בשדות.");
     fireEvent.click(screen.getByRole("button", { name: "סיום" }));
     expect(screen.getByLabelText("שנים")).toHaveValue("5");
     expect(screen.queryByLabelText("תאריך לידה")).toBeNull();

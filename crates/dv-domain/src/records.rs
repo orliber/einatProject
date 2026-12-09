@@ -16,6 +16,50 @@ impl Age {
     pub fn display(self) -> String {
         format!("{}:{}", self.years, self.months)
     }
+
+    /// In words, as the report's heading writes it: "4 שנים ו-9 חודשים", "שנתיים וחודש",
+    /// "5 שנים" (Einat, 2026-12-09: never "4:9" in the report).
+    #[must_use]
+    pub fn in_words(self) -> String {
+        let years = match self.years {
+            0 => String::new(),
+            1 => "שנה".to_owned(),
+            2 => "שנתיים".to_owned(),
+            n => format!("{n} שנים"),
+        };
+        let months = match self.months {
+            0 => String::new(),
+            1 => "חודש".to_owned(),
+            2 => "חודשיים".to_owned(),
+            n => format!("{n} חודשים"),
+        };
+        match (years.is_empty(), months.is_empty()) {
+            (true, true) => "0 חודשים".to_owned(),
+            (false, true) => years,
+            (true, false) => months,
+            // "ו-" before a number, "ו" joined to a word ("שנתיים וחודש").
+            (false, false) if months.starts_with(|c: char| c.is_ascii_digit()) => {
+                format!("{years} ו-{months}")
+            }
+            (false, false) => format!("{years} ו{months}"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod age_tests {
+    use super::Age;
+
+    #[test]
+    fn an_age_is_written_in_words() {
+        let a = |years, months| Age { years, months }.in_words();
+        assert_eq!(a(4, 9), "4 שנים ו-9 חודשים");
+        assert_eq!(a(5, 0), "5 שנים");
+        assert_eq!(a(2, 1), "שנתיים וחודש");
+        assert_eq!(a(1, 2), "שנה וחודשיים");
+        assert_eq!(a(0, 11), "11 חודשים");
+        assert_eq!(a(6, 10), "6 שנים ו-10 חודשים");
+    }
 }
 
 /// Parents' informed consent to AI-assisted drafting (D-008). No consent, no sending.

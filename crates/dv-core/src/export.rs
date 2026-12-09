@@ -526,7 +526,7 @@ impl Core {
         if let Some(age) = meta.age {
             info.push(dv_export::InfoLine {
                 label: "גיל בעת האבחון".to_owned(),
-                value: age.display(),
+                value: age.in_words(),
             });
         }
         info.push(dv_export::InfoLine {
