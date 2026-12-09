@@ -708,7 +708,7 @@ function MoneyBox({ card, today }: { card: PatientCard; today: string }) {
     <Section title="כספים"
       aside={(
         <span className="row pcard-money-actions">
-          {b.due > 0 && <SendMenu kind="payment" patientId={card.patient.id} label="הודעת תשלום" />}
+          {b.due > 0 && <SendMenu kind="payment" patientId={card.patient.id} label="הודעת תשלום" contacts={card.patient.contacts} />}
           <button type="button" className="btn btn-small" onClick={() => setOpen({ kind: "charge" })}><PlusIcon /> חיוב חדש</button>
           <button type="button" className="btn btn-small btn-primary" onClick={() => setOpen({ kind: "payment" })}><PlusIcon /> תקבול חדש</button>
         </span>

@@ -63,3 +63,23 @@ describe("a message to the family", () => {
     }
   });
 });
+
+describe("email, when the card has no address", () => {
+  const contact = (email: string) => ({ role: "mother" as const, name: "יעל לדוגמה", phone: "050-0000000", email });
+
+  it("is offered but cannot be chosen, and says why; with an address it is chosen as before", async () => {
+    await serve(openedWith("יעל לדוגמה"));
+    const user = userEvent.setup();
+    const view = render(<Host app={appApi()}><SendMenu kind="reminder" patientId="p-invented" visitId="v-invented" label="תזכורת" contacts={[contact(" ")]} /></Host>);
+    await user.click(screen.getByRole("button", { name: "תזכורת" }));
+    const item = await screen.findByRole("menuitem", { name: "לשלוח במייל (אין מייל בכרטיס)" });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("menuitem", { name: "לשלוח במייל" })).toBeNull();
+    await user.keyboard("{Escape}");
+    view.unmount();
+
+    render(<Host app={appApi()}><SendMenu kind="reminder" patientId="p-invented" visitId="v-invented" label="תזכורת" contacts={[contact("parent@example.com")]} /></Host>);
+    await user.click(screen.getByRole("button", { name: "תזכורת" }));
+    expect(await screen.findByRole("menuitem", { name: "לשלוח במייל" })).not.toHaveAttribute("aria-disabled");
+  });
+});

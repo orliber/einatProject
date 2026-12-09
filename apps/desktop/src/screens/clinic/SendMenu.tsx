@@ -8,7 +8,9 @@ import { isDiscreet, shownName } from "../../discreet";
 import { asUiError, ipc } from "../../ipc/client";
 import { MOD } from "../../shortcuts";
 import { clinicApi } from "../../ipc/clinic";
+import { usePatients, useToday } from "./clinicData";
 import type { Channel } from "../../ipc/generated/Channel";
+import type { Contact } from "../../ipc/generated/Contact";
 import type { MessageKind } from "../../ipc/generated/MessageKind";
 
 /** When the protected clipboard lets go of a copy (the app says how long: 20 s on a Mac). Said
@@ -75,18 +77,29 @@ export function useSend(kind: MessageKind, patientId: string, visitId: string | 
   return { send, copy };
 }
 
-export function SendMenu({ kind, patientId, visitId = null, label }: {
+/** The email item when the card has no address to write to (the core's `pick_contact`): offered,
+ *  but not to be chosen, and saying why. */
+export const NO_EMAIL = "לשלוח במייל (אין מייל בכרטיס)";
+
+export function SendMenu({ kind, patientId, visitId = null, label, contacts }: {
   kind: MessageKind;
   patientId: string;
   visitId?: string | null;
   label: string;
+  /** The card's contacts, when the caller has them; else they are read from the list of patients. */
+  contacts?: readonly Contact[] | undefined;
 }) {
   const { send, copy } = useSend(kind, patientId, visitId);
+  const now = useToday();
+  const list = usePatients(now.date, contacts === undefined);
+  const known = contacts ?? list.data?.find((r) => r.patient.id === patientId)?.patient.contacts;
+  // While the card is not read yet the item stays open: the core says it, if there is no address.
+  const noEmail = known !== undefined && !known.some((c) => c.email.trim() !== "");
   return (
     <AddMenu label={label} className="btn btn-small" items={[
       { label: "לשלוח בוואטסאפ", run: () => void send("whatsapp") },
       { label: "לשלוח ב-SMS", run: () => void send("sms") },
-      { label: "לשלוח במייל", run: () => void send("email") },
+      noEmail ? { label: NO_EMAIL, run: () => undefined, disabled: true } : { label: "לשלוח במייל", run: () => void send("email") },
       { label: "רק להעתיק", run: () => void copy() },
     ]}>{label}</AddMenu>
   );
