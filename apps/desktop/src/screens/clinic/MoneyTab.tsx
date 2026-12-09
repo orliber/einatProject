@@ -395,7 +395,7 @@ function Balances({ today, rows, error }: { today: string; rows: PatientRow[] | 
                   </div>
                   <Money agorot={b.row.due} tone="owed" />
                   <div className="row clinic-balance-actions" role="group" aria-label={`פעולות עבור ${shown(b.row.patient.name)}`}>
-                    <SendMenu kind="payment" patientId={b.row.patient.id} label="הודעת תשלום" />
+                    <SendMenu kind="payment" patientId={b.row.patient.id} label="הודעת תשלום" contacts={b.row.patient.contacts} />
                     <button type="button" className="btn btn-small" onClick={() => nav.openPatient(b.row.patient.id)}>לכרטיס</button>
                   </div>
                 </li>

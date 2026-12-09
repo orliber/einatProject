@@ -202,6 +202,8 @@ const patientKnown = (p: Patient) => {
 const orUnknown = <T extends string>(choices: readonly T[], value: T): T | "unknown" => (choices.includes(value) ? value : "unknown");
 /** One line, single spaces: what a name, a phone or a place is stored as. */
 const cleanLine = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+/** A visit counts as summarized only with written text (`rules::has_summary`): a note made by a recording alone does not. */
+const hasSummary = (n: SessionNote) => n.record.trim() !== "" || n.personal.trim() !== "";
 const blankToNull = (s: string | null) => (s === null || s.trim() === "" ? null : s.trim());
 const whole = (n: unknown, min: number, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -339,6 +341,7 @@ export function fillMessage(text: string, values: Record<(typeof PLACEHOLDERS)[n
 const field = (label: string, value: string): string[] => (cleanLine(value) === "" ? [] : [`${label}: ${cleanLine(value)}`]);
 const voidedLines = (voided: boolean, reason: string): string[] => (voided ? ["בוטל: כן", ...field("סיבת הביטול", reason)] : []);
 /** Agorot as the core writes them in a sentence: "450", "450.50", no thousands mark. */
+/** Digits only, as the core's history lines keep an amount (`money`); a sentence groups the thousands (`money_text`). */
 const plainMoney = (agorot: number) => moneyNumber(agorot).replace(/,/g, "");
 
 // ------------------------------------------------------------------ the clinic
@@ -491,6 +494,12 @@ export class FakeClinic {
         return { kind: "tasks", data: this.starterTasks(r.patient_id, this.today(r.today)) };
       case "search_notes":
         return { kind: "found", data: this.searchNotes(r.text, r.personal) };
+      case "receipt_used": {
+        // The core's `receipt_used`: the oldest payment, not voided and not `except`, with the number.
+        const receipt = cleanLine(r.receipt);
+        const dates = receipt === "" ? [] : this.payments.filter((p) => !p.voided && p.id !== r.except && cleanLine(p.receipt) === receipt).map((p) => p.date).sort();
+        return { kind: "used", data: dates[0] ?? null };
+      }
       case "insights": {
         const today = this.today(r.today);
         const data = fakeInsights(
@@ -724,7 +733,7 @@ export class FakeClinic {
     return {
       visit: v,
       patient_name: this.nameOf(v.patient_id),
-      has_note: this.notes.some((n) => n.visit_id === v.id),
+      has_note: this.notes.some((n) => n.visit_id === v.id && hasSummary(n)),
       overlaps: this.visits.some((o) => visitsOverlap(v, o)),
     };
   }
@@ -1215,8 +1224,8 @@ export class FakeClinic {
     steps.push(meeting("feedback", "שיחת משוב", "feedback"));
     const { charged, paid, due } = this.balance(p.id);
     steps.push(charged === 0 && paid === 0 ? step("payment", "תשלום", "todo", "עוד לא נרשם חיוב")
-      : due > 0 ? step("payment", "תשלום", "now", `נותרו ${plainMoney(due)} ₪ לתשלום`)
-      : due < 0 ? step("payment", "תשלום", "done", `שולם, ויש יתרת זכות של ${plainMoney(-due)} ₪`)
+      : due > 0 ? step("payment", "תשלום", "now", `נותרו ${moneyNumber(due)} ₪ לתשלום`)
+      : due < 0 ? step("payment", "תשלום", "done", `שולם, ויש יתרת זכות של ${moneyNumber(-due)} ₪`)
       : step("payment", "תשלום", "done", "שולם במלואו"));
     if (!steps.some((x) => x.state === "now")) {
       const next = steps.find((x) => x.state === "todo");
@@ -1485,6 +1494,8 @@ export class FakeClinic {
     short(saved.receipt, "מספר קבלה");
     short(saved.payer, "מי שילם");
     long(saved.note, "הערה");
+    // Money is recorded once it came (the core's clock, and her day may be one ahead of it).
+    need((old !== null && old.date === saved.date) || saved.date <= addDays(this.coreDay(), 1), "התאריך של התקבול עוד לא הגיע. כותבים את היום שבו הכסף התקבל.");
     // Money never moves between cards (D-177): the mistake is voided and written again.
     need(old === null || old.patient_id === saved.patient_id, "אי אפשר להעביר תקבול למטופל אחר. אפשר לבטל את התקבול הזה, לכתוב למה, ולרשום תקבול חדש בכרטיס הנכון.");
     need(this.patients.some((p) => p.id === saved.patient_id), NO_PATIENT);
@@ -1609,8 +1620,13 @@ export class FakeClinic {
     }
     need(s.places.length <= MAX_PLACES, `אפשר לשמור עד ${MAX_PLACES} מקומות.`);
     s.places.forEach((place) => short(place, "מקום"));
-    atMost(s.reminder_text, MESSAGE, "נוסח התזכורת");
-    atMost(s.payment_text, MESSAGE, "נוסח הודעת התשלום");
+    need(s.reminder_text !== "", "נוסח התזכורת ריק. צריך לכתוב בו את ההודעה להורים.");
+    for (const [text, label] of [[s.reminder_text, "נוסח התזכורת"], [s.payment_text, "נוסח הודעת התשלום"]] as const) {
+      atMost(text, MESSAGE, label);
+      // The core's `message_text_ok`: a word in braces that is not a placeholder would reach the parents as typed.
+      const unknown = [...text.matchAll(/\{[^{}\n]*\}/g)].map((m) => m[0]).find((t) => !(PLACEHOLDERS as readonly string[]).includes(t));
+      need(unknown === undefined, `ב${label} כתוב "${unknown ?? ""}", ומילה כזו לא מתמלאת לבד. המילים שמתמלאות לבד: ${PLACEHOLDERS.join(", ")}.`);
+    }
     need(s.note_templates.length <= MAX_TEMPLATES, `אפשר לשמור עד ${MAX_TEMPLATES} תבניות לסיכום.`);
     for (const t of s.note_templates) {
       need(t.name !== "", "צריך לתת שם לכל תבנית של סיכום.");
@@ -1704,7 +1720,7 @@ export class FakeClinic {
       return c === null ? "עדיין לא נפתח תיק לדוח" : `הדוח עדיין לא גמור (${c.approved} מתוך ${c.total} סעיפים)`;
     };
     const weeksWords = (weeks: number) => (weeks === 1 ? "שבוע" : weeks === 2 ? "שבועיים" : `${weeks} שבועות`);
-    const noted = new Set(this.notes.map((n) => n.visit_id));
+    const noted = new Set(this.notes.filter(hasSummary).map((n) => n.visit_id));
 
     for (const p of this.patients) {
       const mine = this.visits.filter((v) => v.patient_id === p.id);
@@ -1736,7 +1752,7 @@ export class FakeClinic {
       const due = this.balance(p.id).due;
       const oldest = due > 0 ? this.owedSince(p.id) : null;
       if (oldest !== null && daysBetween(oldest, today.date) >= s.debt_days) {
-        add("debt", p, `יתרה פתוחה של ${plainMoney(due)} ₪, מאז ${formatDate(oldest)}.`, oldest);
+        add("debt", p, `יתרה פתוחה של ${moneyNumber(due)} ₪, מאז ${formatDate(oldest)}.`, oldest);
       }
 
       if (p.status === "waiting") {

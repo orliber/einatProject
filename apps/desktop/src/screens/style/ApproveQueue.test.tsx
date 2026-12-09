@@ -114,8 +114,23 @@ describe("the approval queue", () => {
     await user.click(within(q).getByRole("button", { name: "לערוך" }));
     let box = within(q).getByRole("textbox", { name: "הנוסח" });
     expect(box).toHaveFocus();
-    await user.type(box, " תמיד");
+    // Unchanged, Escape closes at once.
     await user.keyboard("{Escape}");
+    expect(within(q).queryByRole("textbox", { name: "הנוסח" })).toBeNull();
+    await user.click(within(q).getByRole("button", { name: "לערוך" }));
+    box = within(q).getByRole("textbox", { name: "הנוסח" });
+    await user.type(box, " תמיד");
+    // Over what she typed, Escape asks first; a second Escape takes the question back.
+    await user.keyboard("{Escape}");
+    expect(within(q).getByRole("group", { name: "לבטל את העריכה?" })).toHaveTextContent("לבטל את מה שכתבת כאן? הטקסט לא נשמר.");
+    await user.keyboard("{Escape}");
+    expect(within(q).queryByRole("group", { name: "לבטל את העריכה?" })).toBeNull();
+    expect(box).toHaveValue("גוף נסתר וזמן הווה תמיד");
+    await user.click(within(q).getByRole("button", { name: "ביטול" }));
+    await user.click(within(q).getByRole("button", { name: "להמשיך לערוך" }));
+    expect(box).toHaveFocus();
+    await user.click(within(q).getByRole("button", { name: "ביטול" }));
+    await user.click(within(q).getByRole("button", { name: "כן, לבטל" }));
     expect(within(q).getByText("גוף נסתר וזמן הווה")).toBeInTheDocument();
     expect(calls.some((c) => c.cmd === "save_style_draft")).toBe(false);
 
@@ -129,6 +144,23 @@ describe("the approval queue", () => {
     await waitFor(() => expect(q).toHaveTextContent("2 מתוך 2"));
     const saved = calls.find((c) => c.cmd === "save_style_draft")?.args.profile as StyleProfileView["profile"];
     expect(saved.items.find((i) => i.id === "a")).toMatchObject({ text: "גוף שלישי וזמן הווה", enabled: true });
+  });
+
+  it("while an edit is being saved, Escape does nothing", async () => {
+    let release: () => void = () => undefined;
+    const { user, calls } = await openQueue(overview({ draft }), (cmd) => (cmd === "save_style_draft" ? new Promise<undefined>((r) => { release = () => r(undefined); }) : undefined));
+    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    await user.click(within(q).getByRole("button", { name: "לערוך" }));
+    const box = within(q).getByRole("textbox", { name: "הנוסח" });
+    await user.type(box, " תמיד");
+    await user.click(within(q).getByRole("button", { name: "שמירה ושימוש" }));
+    await waitFor(() => expect(calls.some((c) => c.cmd === "save_style_draft")).toBe(true));
+    box.focus();
+    await user.keyboard("{Escape}");
+    expect(within(q).getByRole("textbox", { name: "הנוסח" })).toHaveValue("גוף נסתר וזמן הווה תמיד");
+    expect(within(q).queryByRole("group", { name: "לבטל את העריכה?" })).toBeNull();
+    release();
+    await waitFor(() => expect(q).toHaveTextContent("2 מתוך 2"));
   });
 
   it("the last item decided puts the profile in use, and she is told", async () => {

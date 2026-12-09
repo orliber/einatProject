@@ -77,7 +77,8 @@ function useRead<T>(key: QueryKey, read: () => Promise<T>, options: { enabled?: 
 // The date is in the key (a new day is a new answer); the minute is read when the request goes.
 export const useOverview = (date: string) => useRead(clinicKeys.overview(date), () => clinicApi.overview(today()), { everyMinute: true });
 export const useCalendar = (from: string, to: string) => useRead(clinicKeys.calendar(from, to), () => clinicApi.calendar(from, to));
-export const usePatients = (date: string) => useRead(clinicKeys.patients(date), () => clinicApi.patients(today()));
+/** `enabled` off: nothing is asked (a menu that was given the card's contacts). */
+export const usePatients = (date: string, enabled = true) => useRead(clinicKeys.patients(date), () => clinicApi.patients(today()), { enabled });
 /** `id` = `null`: nothing is asked (a dialog that has no patient yet). */
 export const usePatientCard = (id: string | null, date: string) =>
   useRead(clinicKeys.card(id ?? "", date), () => clinicApi.patientCard(id ?? "", today()), { enabled: id !== null });

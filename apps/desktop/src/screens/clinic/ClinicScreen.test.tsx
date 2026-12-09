@@ -377,7 +377,7 @@ describe("the front page by the time (D-204)", () => {
     expect(saves().at(-1)).toMatchObject({ status: "no_show", charge_missed: false });
   });
 
-  it("draws “עכשיו 15:12” between the visits, counts “4 בלוח · אחת אחרי עכשיו”, and says “בעוד 48 דקות” on the next one", async () => {
+  it("draws “עכשיו 15:12” between the visits, counts “3 בלוח · אחת אחרי עכשיו”, and says “בעוד 48 דקות” on the next one", async () => {
     afternoon();
     const { view } = await openClinic();
     await within(todays()).findByRole("button", { name: "תמר" });
@@ -389,8 +389,9 @@ describe("the front page by the time (D-204)", () => {
     expect(line).not.toHaveAttribute("aria-label");
     expect(within(line).queryByRole("status")).toBeNull();
     expect(line.querySelector(".clinic-now-rule")).toHaveAttribute("aria-hidden", "true");
-    // How many the day holds, how many are still ahead, and how soon the next one is.
-    expect(within(todays()).getByText("4 בלוח · אחת אחרי עכשיו")).toBeInTheDocument();
+    // How many meetings the day holds (her own time 13:00–15:00 is not one), how many are
+    // still ahead, and how soon the next one is.
+    expect(within(todays()).getByText("3 בלוח · אחת אחרי עכשיו")).toBeInTheDocument();
     expect(rowOf("מאיה")).toHaveTextContent("בעוד 48 דקות");
     expect(items.filter((li) => li.textContent?.includes("בעוד"))).toEqual([rowOf("מאיה")]);
     // "מתוכננת" is said to a screen reader only; the visits that are over keep it too.
@@ -406,7 +407,7 @@ describe("the front page by the time (D-204)", () => {
     await within(todays()).findByRole("button", { name: "תמר" });
     expect(within(todays()).queryByText(/^עכשיו/)).toBeNull();
     expect(within(todays()).getAllByRole("listitem")).toHaveLength(4);
-    expect(within(todays()).getByText("4 בלוח")).toBeInTheDocument();
+    expect(within(todays()).getByText("3 בלוח")).toBeInTheDocument();
     expect(rowOf("תמר")).toHaveTextContent("בעוד שעה");
 
     // Just before her own time: that is not "the next one", מאיה's visit is.
@@ -416,7 +417,8 @@ describe("the front page by the time (D-204)", () => {
     await within(todays()).findByRole("button", { name: "תמר" });
     expect(within(todays()).getAllByRole("listitem").map((li) => within(li).queryAllByRole("button")[0]?.textContent ?? li.textContent))
       .toEqual(["09:00–10:30", "11:30–12:30", "עכשיו 12:45", "13:00–15:00", "16:00–16:50"]);
-    expect(within(todays()).getByText("4 בלוח · 2 אחרי עכשיו")).toBeInTheDocument();
+    // Her own time ahead is not a meeting ahead.
+    expect(within(todays()).getByText("3 בלוח · אחת אחרי עכשיו")).toBeInTheDocument();
     expect(rowOf("מאיה")).toHaveTextContent("בעוד 3 שעות ו-15 דקות");
     expect(within(todays()).getAllByRole("listitem").filter((li) => li.textContent?.includes("בעוד"))).toEqual([rowOf("מאיה")]);
   });
@@ -449,6 +451,23 @@ describe("the front page by the time (D-204)", () => {
     const tamar = within(needs).getByRole("button", { name: "תמר" }).closest("li") as HTMLElement;
     await user.click(within(tamar).getByRole("button", { name: "לכתוב סיכום" }));
     expect(await screen.findByRole("dialog", { name: "סיכום מפגש אבחון" })).toHaveTextContent("תמר · 15.11.2026, 09:00");
+  });
+
+  it("“לכתוב סיכום” on a visit of an earlier day opens its summary, not only the child's card", async () => {
+    const { user, went } = await openClinic();
+    const needs = screen.getByRole("region", { name: "מה דורש אותי" });
+    const group = within(needs).getByRole("button", { name: /^פגישה בלי סיכום: / });
+    if (group.getAttribute("aria-expanded") !== "true") await user.click(group);
+    const line = (await within(needs).findAllByRole("button", { name: "לכתוב סיכום" }))[0] as HTMLElement;
+    const text = line.closest("li")?.textContent ?? "";
+    const day = /מיום (\d\d\.\d\d\.\d{4})/.exec(text)?.[1];
+    expect(day).toBeDefined();
+    expect(day).not.toBe("15.11.2026");
+    await user.click(line);
+    const dialog = await screen.findByRole("dialog", { name: /^סיכום / });
+    expect(dialog).toHaveTextContent(`${day ?? ""},`);
+    expect(await within(dialog).findByLabelText("רשומה")).toHaveValue("");
+    expect(went.some((r) => "patientId" in r && r.patientId !== undefined)).toBe(false);
   });
 
   it("a note saved from “לכתוב סיכום” takes that step off the row, and the focus goes to the row's “⋯”, not to the page", async () => {
@@ -505,10 +524,11 @@ describe("the front page by the time (D-204)", () => {
       "מאיהעדיין אין סיכום לפגישת טיפול מיום 08.11.2026.לכתוב סיכום",
     ]);
     expect(await a11yViolations(view.container)).toEqual([]);
-    // A visit of an earlier day is not on this page: its note is written from the card.
+    // A visit of an earlier day is not on this page: its note opens all the same, read from the card.
+    const before = went.length;
     await user.click(within(lines[0] as HTMLElement).getByRole("button", { name: "לכתוב סיכום" }));
-    expect(went[went.length - 1]).toMatchObject({ name: "clinic", tab: "patients" });
-    expect((went[went.length - 1] as { patientId?: string }).patientId).toMatch(/^patient-/);
+    expect(await screen.findByRole("dialog", { name: "סיכום מפגש אבחון" })).toHaveTextContent("01.11.2026,");
+    expect(went).toHaveLength(before);
   });
 
   it("“התקיימה” on an unmarked line saves at once, the line leaves, the count drops and the focus goes to its topic; a refusal brings it back", async () => {
@@ -1190,6 +1210,20 @@ describe("supervision, what not to forget, and recordings (D-207, D-208)", () =>
     await waitFor(() => expect(within(dialog).queryByText("אחרי הפגישה.m4a")).toBeNull());
     expect(requests().find((r) => r.op === "delete_recording")).toBeDefined();
     expect(revoked).toHaveBeenCalledWith(src);
+  });
+
+  it("a file named in English is kept apart from the Hebrew line it is in", async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:invented"), revokeObjectURL: vi.fn() });
+    const { user } = await openClinic();
+    await within(todays()).findByRole("button", { name: "תמר" });
+    await fromMenu(user, rowOf("תמר"), "לכתוב סיכום");
+    const dialog = await screen.findByRole("dialog", { name: "סיכום מפגש אבחון" });
+    await within(dialog).findByLabelText("רשומה");
+    const input = dialog.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File([new Uint8Array([1, 2, 3])], "fake.m4a", { type: "audio/mp4" }));
+    const name = await within(dialog).findByText("fake.m4a", {}, { timeout: 8000 });
+    expect(name.tagName).toBe("BDI");
+    expect(name.parentElement).toHaveTextContent(/^fake\.m4a · \d\d\.\d\d\.\d{4}/);
   });
 
   it("writing the summary, what not to forget goes onto the patient's next planned visit", async () => {

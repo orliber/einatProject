@@ -11,6 +11,39 @@ function api(over: Partial<ReturnType<typeof status>> = {}): AppApi {
 }
 
 describe("ReviewDialog", () => {
+  it("while the request is on its way, Escape, × and “חזרה לעריכה” do not close it", async () => {
+    let release: () => void = () => undefined;
+    const onSend = vi.fn(() => new Promise<void>((r) => { release = r; }));
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AppContext.Provider value={api()}>
+        <ReviewDialog title="t" caseId="c1" prepared={prepared()} reprepare={vi.fn()} onSend={onSend} onClose={onClose} />
+      </AppContext.Provider>,
+    );
+    await user.click(screen.getByRole("button", { name: /^שליחה/ }));
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "סגירה" }));
+    const back = screen.getByRole("button", { name: "חזרה לעריכה" });
+    expect(back).toBeDisabled();
+    await user.click(back);
+    expect(onClose).not.toHaveBeenCalled();
+    release();
+  });
+
+  it("before anything is sent, Escape closes it as before", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AppContext.Provider value={api()}>
+        <ReviewDialog title="t" caseId="c1" prepared={prepared()} reprepare={vi.fn()} onSend={vi.fn()} onClose={onClose} />
+      </AppContext.Provider>,
+    );
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("shows both sides: the name on the case side, the role on Claude's side", () => {
     render(
       <AppContext.Provider value={api()}>

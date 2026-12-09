@@ -488,6 +488,16 @@ fn noted_of(notes: &[SessionNote]) -> HashSet<String> {
     notes.iter().filter_map(|n| n.visit_id.clone()).collect()
 }
 
+/// The visits whose note says something: only these show "יש סיכום" (a note made by a
+/// recording alone does not). [`noted_of`] still guards a visit that has any note.
+fn summarized_of(notes: &[SessionNote]) -> HashSet<String> {
+    notes
+        .iter()
+        .filter(|n| rules::has_summary(n))
+        .filter_map(|n| n.visit_id.clone())
+        .collect()
+}
+
 fn check_today(today: &Today) -> Result<(), CoreError> {
     rules::validate_today(today).map_err(refusal)
 }
@@ -584,7 +594,7 @@ impl Book {
         rules::visit_views(
             shown,
             &names_of(&self.patients),
-            &noted_of(&self.notes),
+            &summarized_of(&self.notes),
             &rules::overlapping_ids(&self.visits),
         )
     }
@@ -791,6 +801,12 @@ impl Core {
             }
             ClinicRequest::SearchNotes { text, personal } => {
                 self.clinic_search_notes(&text, personal)
+            }
+            ClinicRequest::ReceiptUsed { receipt, except } => {
+                let payments: Vec<Payment> = all(self.vault_ref()?)?;
+                Ok(ClinicReply::Used(rules::receipt_used(
+                    &payments, &receipt, &except,
+                )))
             }
             ClinicRequest::Insights {
                 today,
@@ -1189,7 +1205,7 @@ impl Core {
         Ok(ClinicReply::Visits(rules::visit_views(
             &visits,
             &names_of(&patients(v)?),
-            &noted_of(&notes),
+            &summarized_of(&notes),
             &rules::overlapping_ids(&visits),
         )))
     }
@@ -2167,6 +2183,17 @@ impl Core {
         payment.voided = false;
         payment.void_reason = String::new();
         rules::validate_payment(&payment).map_err(refusal)?;
+        // Money is recorded once it came: a day still ahead is a typo. The request carries no
+        // "today", so the day is the core's own clock (UTC), and her local day can be one
+        // ahead of it (as for a birth date). A stored date that was not changed stays.
+        let latest = rules::add_days(&iso(today()), 1);
+        if stored
+            .as_ref()
+            .is_none_or(|stored| stored.date != payment.date)
+            && latest.is_some_and(|latest| payment.date > latest)
+        {
+            return refuse("התאריך של התקבול עוד לא הגיע. כותבים את היום שבו הכסף התקבל.");
+        }
         // Money never moves between cards (D-177): the mistake is voided and written again.
         if stored
             .as_ref()

@@ -18,7 +18,7 @@ import type { VisitKind } from "../../ipc/generated/VisitKind";
 import type { ClinicGroup } from "../settingsPanes";
 import { CalendarSyncSection } from "./CalendarSyncSection";
 import { useClinicSettings, useReloadClinic, useSaveSettings } from "./clinicData";
-import { defaultClinicSettings, fillPreview, PLACEHOLDERS, sampleValues } from "./clinicDefaults";
+import { defaultClinicSettings, fillPreview, messageTextProblem, PLACEHOLDERS, sampleValues } from "./clinicDefaults";
 import { formatTime, moneyInput, parseMoney, parseTime, TASK_KIND_LABEL, TASK_KINDS, VISIT_KIND_LABEL, VISIT_KINDS } from "./format";
 import { CheckField, ConfirmDialog, ReadError, Section, SelectField, TextAreaField, TextField, TimeField } from "./parts";
 import "./ClinicScreen.css";
@@ -101,6 +101,9 @@ export function fromDraft(d: SettingsDraft): { settings: ClinicSettings } | { pr
     if (fee === null) return { problem: `המחיר של ${label} צריך להיות סכום בשקלים, למשל 450 או 450.50, עד 100,000.` };
     defaults.push({ kind: k.kind, minutes, fee });
   }
+  // A message is checked here too, so the problem is said before anything is sent.
+  const message = messageTextProblem(d.reminder, "נוסח התזכורת", true) ?? messageTextProblem(d.payment, "נוסח הודעת התשלום", false);
+  if (message !== null) return { problem: message };
   const reportDays = wholeNumber(d.reportDays);
   const debtDays = wholeNumber(d.debtDays);
   const waitingWeeks = wholeNumber(d.waitingWeeks);

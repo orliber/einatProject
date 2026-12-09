@@ -99,6 +99,8 @@ export const clinicApi = {
   recording: (id: string): Promise<RecordingSound> => ask({ op: "recording", id }, "sound"),
   deleteRecording: (noteId: string, id: string): Promise<SessionNote> => ask({ op: "delete_recording", note_id: noteId, id }, "note"),
   savePayment: (payment: Payment): Promise<Payment> => ask({ op: "save_payment", payment }, "payment"),
+  /** The date of a payment (not voided, not `except`) that already has this receipt number; `null` when none has. */
+  receiptUsed: (receipt: string, except = ""): Promise<string | null> => ask({ op: "receipt_used", receipt, except }, "used"),
   voidPayment: (id: string, reason: string): Promise<Payment> => ask({ op: "void_payment", id, reason }, "payment"),
   saveCharge: (charge: Charge): Promise<Charge> => ask({ op: "save_charge", charge }, "charge"),
   voidCharge: (id: string, reason: string): Promise<Charge> => ask({ op: "void_charge", id, reason }, "charge"),

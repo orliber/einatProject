@@ -3,7 +3,7 @@ import type { Visit } from "../../ipc/generated/Visit";
 import {
   addDays, ALERT_KIND_LABEL, emailReachable, phoneReachable, CONTACT_ROLE_LABEL, dayName, daysBetween, formatDate, formatDateLong, formatDateShort, formatLength,
   formatMoney, formatMonth, formatSpan, formatTime, greeting, initials, isIsoDate, leftAloneWords, moneyInput, monthOf, monthRange, nowIndex, optionsWith,
-  parseMoney, parseTime, PATIENT_STATUS_LABEL, PATIENT_STATUSES, PAY_METHOD_LABEL, PAY_METHODS, TASK_KIND_LABEL, TASK_KINDS, today, todayCountWords,
+  parseMoney, parseTime, PATIENT_STATUS_LABEL, PATIENT_STATUSES, PAY_METHOD_LABEL, PAY_METHODS, TASK_KIND_LABEL, TASK_KINDS, today, todayCounts, todayCountWords,
   untilWords, VISIT_KIND_LABEL, VISIT_KINDS, VISIT_STATUS_LABEL, VISIT_STATUSES, visitEnded, visitStarted, visitStep, visitTitle, weekday, weekRange,
 } from "./format";
 
@@ -173,6 +173,16 @@ describe("the time of a visit", () => {
     expect(todayCountWords(4, 2)).toBe("4 בלוח · 2 אחרי עכשיו");
     expect(todayCountWords(4, 4)).toBe("4 בלוח");
     expect(todayCountWords(4, 0)).toBe("4 בלוח");
+  });
+
+  it("counts for the day's line only meetings: not her own time, not a cancelled visit", () => {
+    const v = (kind: Visit["kind"], start: number, status: Visit["status"] = "planned", patient_id: string | null = "p1"): Visit => ({
+      id: `${kind}-${start}`, patient_id, kind, title: "", date: "2026-11-15", start, minutes: 50, place: "", status, status_note: "", fee: 0,
+      charge_missed: false, series_id: null, note: "", remember: [],
+    });
+    const day = [v("intake", 540, "held"), v("block", 600, "planned", null), v("therapy", 660, "cancelled"), v("assessment", 720), v("supervision", 780, "planned", null), v("feedback", 840)];
+    expect(todayCounts(day, 630)).toEqual({ total: 3, after: 2 });
+    expect(todayCountWords(todayCounts(day, 630).total, todayCounts(day, 630).after)).toBe("3 בלוח · 2 אחרי עכשיו");
   });
 
   it("says how long until a visit, in plain Hebrew (never “1 דקות” or “2:35 שעות”)", () => {

@@ -17,7 +17,7 @@ import type { Visit } from "../../ipc/generated/Visit";
 import type { VisitStatus } from "../../ipc/generated/VisitStatus";
 import type { VisitView } from "../../ipc/generated/VisitView";
 import { clinicKeys, useOptimistic, useOverview, useReloadClinic, useToday } from "./clinicData";
-import { formatDate, formatDateLong, formatMoney, formatTime, greeting, nowIndex, ownVisit, TASK_KIND_LABEL, todayCountWords, untilWords } from "./format";
+import { formatDate, formatDateLong, formatMoney, formatTime, greeting, nowIndex, ownVisit, TASK_KIND_LABEL, todayCounts, todayCountWords, untilWords } from "./format";
 import { DayClose } from "./DayClose";
 import { NoteDialog } from "./NoteDialog";
 import { AlertGroups, EmptyState, PatientName, ReadError, Section, useClinicNav, VisitRow } from "./parts";
@@ -31,6 +31,8 @@ type Open =
   | { kind: "visit"; view?: VisitView }
   | { kind: "patient" }
   | { kind: "note"; patientId: string; visit: Visit; record?: boolean | undefined }
+  /** The note of a visit that is not on this page (an alert about an earlier day): read from the card. */
+  | { kind: "noteOf"; patientId: string; visitId: string }
   | { kind: "payment"; patientId: string; visit: Visit }
   | null;
 
@@ -106,7 +108,8 @@ export function TodayTab() {
   // the first or under the last), and the next visit she has says how soon it is, even when
   // no line is drawn. Time she kept for herself and a cancelled visit are not "next".
   const at = nowIndex(o.visits.map((v) => v.visit.start), now.minute);
-  const after = at > 0 ? o.visits.length - at : 0;
+  // "4 בלוח · 3 אחרי עכשיו" counts meetings only: not her own time, not a cancelled visit.
+  const counted = todayCounts(o.visits.map((v) => v.visit), now.minute);
   const next = o.visits.find((v) => v.visit.start > now.minute && !ownVisit(v.visit) && v.visit.status !== "cancelled");
   const soon = next ? { id: next.visit.id, text: untilWords(next.visit.start - now.minute) } : null;
 
@@ -148,6 +151,9 @@ export function TodayTab() {
     const view = visitOf(visitId);
     if (view && view.visit.patient_id !== null) {
       setOpen(alert.kind === "no_note" ? { kind: "note", patientId: view.visit.patient_id, visit: view.visit } : { kind: "visit", view });
+    } else if (alert.kind === "no_note" && alert.patient_id !== null) {
+      // "לכתוב סיכום" on a visit of an earlier day: the summary itself, not only the card.
+      setOpen({ kind: "noteOf", patientId: alert.patient_id, visitId });
     } else if (alert.patient_id !== null) {
       nav.openPatient(alert.patient_id);
     }
@@ -184,7 +190,7 @@ export function TodayTab() {
 
           <div className="clinic-columns">
             <div className="stack clinic-column">
-              <Section title="הפגישות של היום" aside={<span className="muted small">{todayCountWords(o.visits.length, after)}</span>}>
+              <Section title="הפגישות של היום" aside={<span className="muted small">{todayCountWords(counted.total, counted.after)}</span>}>
                 {o.visits.length === 0
                   ? <p className="muted clinic-quiet">אין פגישות היום.</p>
                   : rows(o.visits, at, soon)}
@@ -220,6 +226,7 @@ export function TodayTab() {
       )}
       {open?.kind === "patient" && <PatientDialog onClose={() => setOpen(null)} />}
       {open?.kind === "note" && <NoteDialog patientId={open.patientId} visit={open.visit} record={open.record} onClose={() => setOpen(null)} />}
+      {open?.kind === "noteOf" && <NoteDialog patientId={open.patientId} visitId={open.visitId} onClose={() => setOpen(null)} />}
       {open?.kind === "payment" && <VisitPaymentDialog patientId={open.patientId} visit={open.visit} today={now.date} onClose={() => setOpen(null)} />}
     </div>
   );

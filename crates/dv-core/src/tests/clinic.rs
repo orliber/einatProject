@@ -3119,6 +3119,36 @@ fn deleting_the_rest_of_a_series_leaves_a_visit_that_was_ever_marked() {
 /// D-177 (the reviewer's second finding): a record never moves to another card, so one
 /// card's erase or change never reaches another card's money or its history.
 #[test]
+fn a_payment_dated_ahead_is_refused_and_a_used_receipt_number_is_told() {
+    let (_dir, mut core) = open_clinic();
+    let noam = new_patient(&mut core, "נועם");
+    let text = refused(
+        &mut core,
+        ClinicRequest::SavePayment {
+            payment: a_payment(&noam, "2199-01-01", 10_000),
+        },
+    );
+    assert!(text.contains("עוד לא הגיע"), "{text}");
+
+    let used = |core: &mut Core, receipt: &str, except: &str| match ask(
+        core,
+        ClinicRequest::ReceiptUsed {
+            receipt: receipt.to_owned(),
+            except: except.to_owned(),
+        },
+    ) {
+        ClinicReply::Used(date) => date,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(used(&mut core, "101", ""), None);
+    let paid = save_payment(&mut core, a_payment(&noam, "2026-11-02", 10_000));
+    assert_eq!(used(&mut core, " 101 ", "").as_deref(), Some("2026-11-02"));
+    // The payment being edited does not count against itself; an empty number never does.
+    assert_eq!(used(&mut core, "101", &paid.id), None);
+    assert_eq!(used(&mut core, "", ""), None);
+}
+
+#[test]
 fn a_payment_a_charge_and_a_visit_never_move_to_another_card() {
     let (_dir, mut core) = open_clinic();
     let noam = new_patient(&mut core, "נועם");
@@ -4850,6 +4880,10 @@ fn a_recording_is_kept_with_its_note_played_and_removed() {
     // The first recording of a visit makes its note.
     let note = record(&mut core, &noam, "", Some(&held), "AAECAwQF");
     assert!(!note.id.is_empty());
+    // A note that holds only a recording is not a summary: the calendar does not say so.
+    assert!(calendar(&mut core, "2026-11-12", "2026-11-12")
+        .iter()
+        .any(|v| v.visit.id == held.id && !v.has_note));
     assert_eq!(note.visit_id.as_deref(), Some(held.id.as_str()));
     assert_eq!(note.date, "2026-11-12");
     assert!(note.record.is_empty() && note.personal.is_empty());

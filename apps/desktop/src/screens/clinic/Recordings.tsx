@@ -299,7 +299,8 @@ export function Recordings({ note, patientId, visitId, date, onNote, onBusy, aut
             <li key={r.id} className="stack">
               <span className="row">
                 <span className="grow">
-                  {r.name !== "" ? r.name : `הקלטה ${i + 1}`}
+                  {/* A file's own name is often in English: kept apart, so the Hebrew line around it stays in order. */}
+                  {r.name !== "" ? <bdi>{r.name}</bdi> : `הקלטה ${i + 1}`}
                   <span className="muted small"> · {formatDate(r.date)}{r.seconds > 0 ? <> · <span className="num" dir="ltr">{clock(r.seconds)}</span></> : null} · {sizeWords(r.bytes)}</span>
                 </span>
                 {playing?.id !== r.id && (

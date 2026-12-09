@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApp } from "../../App";
+import { CancelQuestion, useCancelAsk } from "../../components/CancelAsk";
 import { ErrorLine } from "../../components/ui";
 import { ipc, type InterpretationView, type StyleOverview } from "../../ipc/client";
 import { ConfirmDialog } from "../library/LibraryDialogs";
@@ -17,6 +18,15 @@ export function Interpretations({ o, running, onRead }: { o: StyleOverview; runn
   // The item being changed: its buttons wait, so a double click does it once (the review of stage 4).
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<InterpretationView | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** "ביטול" or Escape over a wording she changed asks first, as on the section's page. */
+  const dropEdit = useCancelAsk({
+    open: editing,
+    changed: () => draft.trim() !== (o.interpretations.find((i) => i.item.id === editing)?.item.text ?? draft).trim(),
+    close: () => setEditing(null),
+    focus: () => box.current?.focus(),
+    busy: busyId !== null && busyId === editing,
+  });
   if (o.scored_measures === 0 && o.interpretations.length === 0) {
     return <p className="muted small">בדוחות שלך עוד לא נמצאה תוצאה ליד שם של תת-מבחן.</p>;
   }
@@ -70,21 +80,21 @@ export function Interpretations({ o, running, onRead }: { o: StyleOverview; runn
                   {editing === item.id ? (
                     <span className="stack grow">
                       {/* One line: the core keeps a single paragraph of up to 600 characters. */}
-                      <textarea className="textarea" aria-label="הפרשנות" value={draft} rows={2} maxLength={600} autoFocus
+                      <textarea ref={box} className="textarea" aria-label="הפרשנות" value={draft} rows={2} maxLength={600} autoFocus
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === "Escape") {
-                            e.preventDefault();
-                            setEditing(null);
-                          } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                          if (e.key === "Escape") dropEdit.onKeyDown(e);
+                          else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                             e.preventDefault();
                             save(item.id);
                           }
                         }} />
-                      <span className="row style-item-actions">
-                        <button type="button" className="btn btn-small btn-primary" disabled={busy || !draft.trim()} onClick={() => save(item.id)}>שמירה ואישור</button>
-                        <button type="button" className="btn btn-small" onClick={() => setEditing(null)}>ביטול</button>
-                      </span>
+                      {dropEdit.asking ? <CancelQuestion ask={dropEdit} label="לבטל את העריכה?" /> : (
+                        <span className="row style-item-actions">
+                          <button type="button" className="btn btn-small btn-primary" disabled={busy || !draft.trim()} onClick={() => save(item.id)}>שמירה ואישור</button>
+                          <button type="button" className="btn btn-small" disabled={busy} onClick={dropEdit.cancel}>ביטול</button>
+                        </span>
+                      )}
                     </span>
                   ) : (
                     <span className="stack grow">
