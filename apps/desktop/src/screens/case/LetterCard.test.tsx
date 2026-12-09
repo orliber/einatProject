@@ -166,9 +166,26 @@ describe("the short letter", () => {
     expect(box).toHaveFocus();
     expect(await a11yViolations(view.container)).toEqual([]);
     await user.type(box, " מילה");
+    // What she typed is not dropped on one click: she is asked first, as on the section's page.
     await user.click(screen.getByRole("button", { name: "ביטול" }));
+    expect(screen.getByRole("group", { name: "לבטל את העריכה?" })).toHaveTextContent("לבטל את מה שכתבת כאן? הטקסט לא נשמר.");
+    await user.click(screen.getByRole("button", { name: "להמשיך לערוך" }));
+    expect(screen.getByRole("textbox", { name: "עריכת הפסקה" })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "עריכת הפסקה" })).toHaveValue("פסקה בדויה לעריכה. מילה");
+    // Escape asks too, and a second Escape takes the question back.
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("group", { name: "לבטל את העריכה?" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("group", { name: "לבטל את העריכה?" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "עריכת הפסקה" })).toHaveValue("פסקה בדויה לעריכה. מילה");
+    await user.click(screen.getByRole("button", { name: "ביטול" }));
+    await user.click(screen.getByRole("button", { name: "כן, לבטל" }));
     expect(screen.getByText("פסקה בדויה לעריכה.")).toBeInTheDocument();
     expect(calls.some((c) => c.cmd === "edit_paragraph")).toBe(false);
+    // Nothing changed: Escape closes at once.
+    await user.click(screen.getByRole("button", { name: "עריכה" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "עריכת הפסקה" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "עריכה" }));
     box = screen.getByRole("textbox", { name: "עריכת הפסקה" });

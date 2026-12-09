@@ -11,6 +11,7 @@ import { ErrorLine } from "../../components/ui";
 import { timed, WaitLine } from "../../components/Progress";
 import { editRoute, editSectionTitle, openEdits, useHoldUnsaved } from "../../components/Unsaved";
 import { LocalText, type LocalTextHandle } from "../../components/LocalText";
+import { CancelQuestion, useCancelAsk } from "../../components/CancelAsk";
 import { REPORT_NOTE_TITLE, ReportCheckItem, useReportCheckResult } from "../../components/ReportCheck";
 import type { CaseApi } from "../CaseScreen";
 import { LetterCard } from "./LetterCard";
@@ -367,6 +368,18 @@ export function FinishView({ api, onExport, onOpen }: { api: CaseApi; onExport: 
     else places.current.delete(key);
   };
 
+  /** "ביטול" or Escape over a paragraph she changed asks first, as on the section's page. */
+  const dropFix = useCancelAsk({
+    open: editing ? `${editing.id}:${editing.at ?? "check"}` : null,
+    changed: () => {
+      const typed = editBox.current?.value() ?? editing?.text ?? "";
+      return typed.trim() !== (editing?.original ?? typed).trim();
+    },
+    close: () => setEditing(null),
+    focus: () => editBox.current?.focus(),
+    busy: saving,
+  });
+
   async function save() {
     if (!editing || saving) return;
     const text = editBox.current?.value() ?? editing.text;
@@ -401,11 +414,13 @@ export function FinishView({ api, onExport, onOpen }: { api: CaseApi; onExport: 
         {here && (
           <div className="stack" style={{ gap: 6 }}>
             <LocalText key={p.id} ref={editBox} className="textarea serif" rows={4} autoFocus initial={editing.text} onLive={holdLive} aria-label="תיקון הפסקה"
-              onText={(text) => setEditing((e) => (e?.id === p.id ? { ...e, text } : e))} />
-            <div className="row">
-              <button type="button" className="btn btn-primary btn-small" disabled={saving} onClick={() => void save()}>{saving ? "בשמירה…" : "שמירה"}</button>
-              <button type="button" className="btn btn-small" disabled={saving} onClick={() => setEditing(null)}>ביטול</button>
-            </div>
+              onText={(text) => setEditing((e) => (e?.id === p.id ? { ...e, text } : e))} onKeyDown={dropFix.onKeyDown} />
+            {dropFix.asking ? <CancelQuestion ask={dropFix} label="לבטל את התיקון?" /> : (
+              <div className="row">
+                <button type="button" className="btn btn-primary btn-small" disabled={saving} onClick={() => void save()}>{saving ? "בשמירה…" : "שמירה"}</button>
+                <button type="button" className="btn btn-small" disabled={saving} onClick={dropFix.cancel}>ביטול</button>
+              </div>
+            )}
           </div>
         )}
         <ul className="fin-notes">

@@ -400,9 +400,42 @@ describe("the finish page", () => {
     await user.click(within(cardOf(within(polish).getByText("מילה כפולה"))).getByRole("button", { name: "לתקן כאן" }));
     expect(within(polish).getByRole("textbox", { name: "תיקון הפסקה" })).toHaveValue("נוסח חדש ובדוי שלה.");
     expect(within(side).getAllByRole("textbox", { name: "תיקון הפסקה" })).toHaveLength(1);
-    // Once she is done, the other card can be fixed here again.
+    // Once she is done, the other card can be fixed here again (her text is dropped only on "כן, לבטל").
     await user.click(within(polish).getByRole("button", { name: "ביטול" }));
+    await user.click(within(polish).getByRole("button", { name: "כן, לבטל" }));
     expect(within(cardOf(within(check).getByText("מונח מקצועי"))).getByRole("button", { name: "לתקן כאן" })).toBeInTheDocument();
+  });
+
+  it("“ביטול” and Escape over a fix she typed ask first; unchanged, the editor closes at once", async () => {
+    const { side, user, calls } = await openFinish(reshape(bare), {
+      caseOf: async (c, noam) => {
+        await c.handle("add_own_paragraph", { caseId: noam, sectionKey: "kindergarten", text: "בגן הוא משחק בעיקר לבד. [חסר: כמה ילדים בקבוצה]" });
+        return noam;
+      },
+    });
+    const card = cardOf(await within(side).findByText("מקום שסומן להשלמה"));
+    // Unchanged: Escape closes it at once.
+    await user.click(within(card).getByRole("button", { name: "לתקן כאן" }));
+    await user.keyboard("{Escape}");
+    expect(within(card).queryByRole("textbox", { name: "תיקון הפסקה" })).toBeNull();
+
+    await user.click(within(card).getByRole("button", { name: "לתקן כאן" }));
+    const box = within(card).getByRole("textbox", { name: "תיקון הפסקה" });
+    await user.type(box, " בדוי");
+    await user.keyboard("{Escape}");
+    const ask = within(card).getByRole("group", { name: "לבטל את התיקון?" });
+    expect(ask).toHaveTextContent("לבטל את מה שכתבת כאן? הטקסט לא נשמר.");
+    // A second Escape takes the question back; it never answers it.
+    await user.keyboard("{Escape}");
+    expect(within(card).queryByRole("group", { name: "לבטל את התיקון?" })).toBeNull();
+    expect(box).toHaveValue("בגן הוא משחק בעיקר לבד. [חסר: כמה ילדים בקבוצה] בדוי");
+    await user.click(within(card).getByRole("button", { name: "ביטול" }));
+    await user.click(within(card).getByRole("button", { name: "להמשיך לערוך" }));
+    expect(within(card).getByRole("textbox", { name: "תיקון הפסקה" })).toHaveFocus();
+    await user.click(within(card).getByRole("button", { name: "ביטול" }));
+    await user.click(within(card).getByRole("button", { name: "כן, לבטל" }));
+    expect(within(card).queryByRole("textbox", { name: "תיקון הפסקה" })).toBeNull();
+    expect(calls.some((c) => c.cmd === "edit_paragraph")).toBe(false);
   });
 
   it("a place marked to complete is fixed right here, through the core; the file goes out either way", async () => {

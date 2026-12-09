@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApp } from "../../App";
 import { useAi } from "../../ai";
+import { CancelQuestion, useCancelAsk } from "../../components/CancelAsk";
 import { ErrorLine } from "../../components/ui";
 import { ipc, type StyleItem, type StyleOverview, type StyleSuggestion } from "../../ipc/client";
 import { InferenceChain } from "./InferenceChain";
@@ -66,6 +67,18 @@ export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
   const [wholeDirty, setWholeDirty] = useState(false);
   const [askHide, setAskHide] = useState(false);
   const current = asks[0];
+  /** The wording the open editor started from, to tell whether she changed it. */
+  const [original, setOriginal] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** "ביטול" or Escape over a wording she changed asks first, as on the section's page; while
+   *  it saves, neither does anything. */
+  const dropEdit = useCancelAsk({
+    open: current && editing === current.key ? editing : null,
+    changed: () => text.trim() !== original.trim(),
+    close: () => setEditing(null),
+    focus: () => box.current?.focus(),
+    busy,
+  });
 
   async function act(f: () => Promise<unknown>) {
     if (busy) return;
@@ -144,8 +157,10 @@ export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
   };
   const canEdit = current.kind === "item" || current.kind === "interpretation";
   const startEdit = () => {
+    const start = current.kind === "item" ? current.item.text : current.kind === "interpretation" ? current.view.item.text : "";
     setEditing(current.key);
-    setText(current.kind === "item" ? current.item.text : current.kind === "interpretation" ? current.view.item.text : "");
+    setText(start);
+    setOriginal(start);
   };
 
   let tag: string;
@@ -206,13 +221,11 @@ export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
       </div>
       <span className="style-tag">{tag}</span>
       {isEditing ? (
-        <textarea className="textarea style-quote-edit" aria-label="הנוסח" rows={3} maxLength={600} autoFocus value={text}
+        <textarea ref={box} className="textarea style-quote-edit" aria-label="הנוסח" rows={3} maxLength={600} autoFocus value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              setEditing(null);
-            } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && text.trim()) {
+            if (e.key === "Escape") dropEdit.onKeyDown(e);
+            else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && text.trim()) {
               e.preventDefault();
               void act(() => save(text.trim()));
             }
@@ -223,10 +236,10 @@ export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
       <p className="style-why">{why}</p>
       <ErrorLine error={error} />
       <div className="style-queue-actions">
-        {isEditing ? (
+        {isEditing && dropEdit.asking ? <CancelQuestion ask={dropEdit} label="לבטל את העריכה?" /> : isEditing ? (
           <>
             <button type="button" className="btn btn-primary" disabled={busy || !text.trim()} onClick={() => void act(() => save(text.trim()))}>שמירה ושימוש</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => setEditing(null)}>ביטול</button>
+            <button type="button" className="btn" disabled={busy} onClick={dropEdit.cancel}>ביטול</button>
           </>
         ) : (
           <>

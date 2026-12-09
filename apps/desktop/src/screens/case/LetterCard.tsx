@@ -8,6 +8,7 @@ import { ErrorLine, Spinner } from "../../components/ui";
 import { recordDuration, timed, WaitLine } from "../../components/Progress";
 import { useAi } from "../../ai";
 import { LocalText, type LocalTextHandle } from "../../components/LocalText";
+import { CancelQuestion, useCancelAsk } from "../../components/CancelAsk";
 import { useHoldUnsaved } from "../../components/Unsaved";
 import { useKept } from "../../kept";
 import { notSentMessage } from "../../sending";
@@ -38,6 +39,17 @@ export function LetterCard({ api }: { api: CaseApi }) {
   const [editing, setEditing] = useKept<{ id: string; text: string; original?: string } | null>(`case:${api.caseId}:letter:${audience}:editing`, null);
   const holdLive = useHoldUnsaved(api.caseId, audience === "parents" ? "פסקה במכתב להורים" : "פסקה במכתב לצוות", editing?.text ?? null, "finish");
   const editBox = useRef<LocalTextHandle>(null);
+  /** "ביטול" or Escape over a paragraph she changed asks first, as on the section's page. */
+  const dropEdit = useCancelAsk({
+    open: editing ? `${audience}:${editing.id}` : null,
+    changed: () => {
+      const typed = editBox.current?.value() ?? editing?.text ?? "";
+      return typed.trim() !== (editing?.original ?? typed).trim();
+    },
+    close: () => setEditing(null),
+    focus: () => editBox.current?.focus(),
+    busy,
+  });
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -149,16 +161,18 @@ export function LetterCard({ api }: { api: CaseApi }) {
         editing?.id === p.id ? (
           <div key={p.id} className="stack" style={{ gap: 6 }}>
             <LocalText key={p.id} ref={editBox} className="textarea serif" rows={4} autoFocus initial={editing.text} onLive={holdLive} aria-label="עריכת הפסקה"
-              onText={(text) => setEditing((e) => (e?.id === p.id ? { ...e, text } : e))} />
-            <div className="row">
-              <button type="button" className="btn btn-primary btn-small" disabled={busy}
-                onClick={() => {
-                  if (busy) return;
-                  const text = editBox.current?.value() ?? editing.text;
-                  void act(async () => { if (await ipc.editParagraph(api.caseId, editing.id, text, editing.original ?? null)) notify(STALE_EDIT_KEPT); setEditing(null); await load(); });
-                }}>{busy ? "בשמירה…" : "שמירה"}</button>
-              <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(null)}>ביטול</button>
-            </div>
+              onText={(text) => setEditing((e) => (e?.id === p.id ? { ...e, text } : e))} onKeyDown={dropEdit.onKeyDown} />
+            {dropEdit.asking ? <CancelQuestion ask={dropEdit} label="לבטל את העריכה?" /> : (
+              <div className="row">
+                <button type="button" className="btn btn-primary btn-small" disabled={busy}
+                  onClick={() => {
+                    if (busy) return;
+                    const text = editBox.current?.value() ?? editing.text;
+                    void act(async () => { if (await ipc.editParagraph(api.caseId, editing.id, text, editing.original ?? null)) notify(STALE_EDIT_KEPT); setEditing(null); await load(); });
+                  }}>{busy ? "בשמירה…" : "שמירה"}</button>
+                <button type="button" className="btn btn-small" disabled={busy} onClick={dropEdit.cancel}>ביטול</button>
+              </div>
+            )}
           </div>
         ) : (
           <div key={p.id} className="stack" style={{ gap: 4 }}>
