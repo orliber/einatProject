@@ -1743,6 +1743,21 @@ fn name_run_suspects(
 /// ("משחקת בעיקר עם שרה."), and "עם איתי" anywhere: "with with-me" is not Hebrew, so it is
 /// the friend ("מתרועע עם איתי מהשכונה" let an unlisted child's name out). "שוחח איתי" and
 /// "עם שמחה רבה" stay words.
+/// "יפה תואר" / "יפת תואר": her usual opener ("ילד יפה תואר") after a word for a child, which
+/// otherwise reads as "the child Yafa". Only the word itself, right before "תואר" with one
+/// space between; a declared "יפה" is matched as declared and stays hidden.
+fn report_idiom(text: &str, tokens: &[Token], start: usize, end: usize) -> bool {
+    let Some(i) = tokens.iter().position(|t| t.start == start && t.end == end) else {
+        return false;
+    };
+    let (Some(here), Some(next)) = (tokens.get(i), tokens.get(i + 1)) else {
+        return false;
+    };
+    ["יפה", "יפת"].iter().any(|w| norm_eq(w, &here.norm))
+        && norm_eq("תואר", &next.norm)
+        && text.get(here.end..next.start) == Some(" ")
+}
+
 fn common_name_in_place(text: &str, tokens: &[Token], i: usize) -> Result<bool, PrivacyError> {
     let lex = &*LEXICON;
     let Some(tok) = tokens.get(i) else {
@@ -3811,6 +3826,9 @@ fn layer_4_and_on(
     // צחקה").
     let again = recurring_names(text, tokens, ctx, &reps, &suspects)?;
     suspects.extend(again);
+
+    // Her report's own phrase, not a name in a name's place (2026-12-09): "ילד יפה תואר".
+    suspects.retain(|sp| !report_idiom(text, tokens, sp.start, sp.end));
 
     // Nothing is asked any more: every suspect is hidden, and the card lists it.
     let mut autos = auto_hide(text, tokens, ctx, &suspects, &mut reps)?;

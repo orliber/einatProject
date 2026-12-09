@@ -186,7 +186,9 @@ pub fn scan_model_output(
                 SuspectKind::OtherCaseIdentity,
                 "שם אמיתי מהכספת מופיע בתשובה של Claude",
             );
-        } else if splits.iter().any(|(_, h)| LEXICON.first_names.contains(h)) {
+        } else if !LEXICON.common_words.contains(&t.norm)
+            && splits.iter().any(|(_, h)| LEXICON.first_names.contains(h))
+        {
             add(
                 &mut out,
                 token,
@@ -227,6 +229,15 @@ pub fn scan_model_output(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Her report words are not "a name Claude wrote" (2026-12-09); a name still is.
+    #[test]
+    fn a_report_word_that_contains_a_name_is_not_pointed_out() {
+        let found = scan_model_output("להלן פירוט תפקודו התקשורתי.", &[], &[]);
+        assert!(found.is_empty(), "{found:?}");
+        let found = scan_model_output("הוא שיחק עם הלן.", &[], &[]);
+        assert_eq!(found.len(), 1);
+    }
 
     #[test]
     fn a_declared_name_an_identifier_or_a_foreign_tag_in_the_answer_is_pointed_out() {
