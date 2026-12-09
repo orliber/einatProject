@@ -65,7 +65,7 @@ describe("a message to the family", () => {
 });
 
 describe("email, when the card has no address", () => {
-  const contact = (email: string) => ({ role: "mother" as const, name: "יעל לדוגמה", phone: "050-0000000", email });
+  const contact = (email: string) => ({ role: "mother" as const, name: "יעל לדוגמה", phone: "", email });
 
   it("is offered but cannot be chosen, and says why; with an address it is chosen as before", async () => {
     await serve(openedWith("יעל לדוגמה"));
