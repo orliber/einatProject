@@ -206,4 +206,23 @@ describe("deleting the case", () => {
     const order = read.mock.invocationCallOrder[0] ?? Infinity;
     expect(order).toBeLessThan(vi.mocked(app.go).mock.invocationCallOrder[0] ?? 0);
   });
+
+  it("“ביטול” (or Escape) lets go of the code she typed: the question opens empty again", async () => {
+    const { user, calls } = await openDemo();
+    await user.click(screen.getByRole("button", { name: "מחיקת התיק…" }));
+    let ask = await screen.findByRole("dialog", { name: "מחיקת התיק" });
+    await user.type(within(ask).getByLabelText("קוד התיק"), "תיק-בדיקה");
+    await user.click(within(ask).getByRole("button", { name: "ביטול" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "מחיקת התיק" })).toBeNull());
+    await user.click(screen.getByRole("button", { name: "מחיקת התיק…" }));
+    ask = await screen.findByRole("dialog", { name: "מחיקת התיק" });
+    expect(within(ask).getByLabelText("קוד התיק")).toHaveValue("");
+    expect(within(ask).getByRole("button", { name: "מחיקה" })).toBeDisabled();
+    await user.type(within(ask).getByLabelText("קוד התיק"), "תיק-בדיקה");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "מחיקת התיק" })).toBeNull());
+    await user.click(screen.getByRole("button", { name: "מחיקת התיק…" }));
+    expect(within(await screen.findByRole("dialog", { name: "מחיקת התיק" })).getByLabelText("קוד התיק")).toHaveValue("");
+    expect(calls.some((c) => c.cmd === "delete_case")).toBe(false);
+  });
 });

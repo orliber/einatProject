@@ -68,6 +68,11 @@ export function DetailsView({ api }: { api: CaseApi }) {
   }
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [typed, setTyped] = useState("");
+  /** The question closed without deleting: what she typed goes with it, so a next time starts empty. */
+  const closeDelete = () => {
+    setConfirmDelete(false);
+    setTyped("");
+  };
 
   /** Saves; `false` when it did not (the reason is on the screen). */
   async function save(): Promise<boolean> {
@@ -228,8 +233,8 @@ export function DetailsView({ api }: { api: CaseApi }) {
       </div>
       <ErrorLine error={error} />
       {confirmDelete && (
-        <Dialog narrow title="מחיקת התיק" onClose={() => setConfirmDelete(false)}
-          footer={<><span className="grow" /><button type="button" className="btn" onClick={() => setConfirmDelete(false)}>ביטול</button>
+        <Dialog narrow title="מחיקת התיק" onClose={closeDelete}
+          footer={<><span className="grow" /><button type="button" className="btn" onClick={closeDelete}>ביטול</button>
             <button type="button" className="btn btn-danger" disabled={busy || typed.trim() !== deleteWord} onClick={() => void remove()}>מחיקה</button></>}>
           <div className="stack">
             <p>{m.code.trim() ? "כדי לוודא, הקלידי את קוד התיק: " : "כדי לוודא, הקלידי את המילה: "}<b>{deleteWord}</b></p>

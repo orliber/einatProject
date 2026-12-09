@@ -51,6 +51,12 @@ export function ReviewDialog(props: {
   const [error, setError] = useState<string | null>(null);
 
   const c = prepared.checks;
+  /** Escape, × and "חזרה לעריכה": not while the request is on its way. Closing then would leave
+   *  her thinking nothing was sent while it is being sent. */
+  const sending = busy === "send";
+  const close = () => {
+    if (!sending) props.onClose();
+  };
 
   async function rebuild() {
     setPrepared(await props.reprepare());
@@ -118,7 +124,7 @@ export function ReviewDialog(props: {
     <Dialog help="review" title={`לפני שליחה ל-${ai}`}
       subtitle={<>{props.title} · שום דבר לא נשלח עד שתלחצי "שליחה"</>}
       icon={<span className="review-shield"><ShieldIcon /></span>}
-      onClose={props.onClose}
+      onClose={close}
       footer={
         <>
           <span className="small muted grow">
@@ -130,7 +136,7 @@ export function ReviewDialog(props: {
             </label>
           </span>
           {prepared.demo_mode && <span className="chip chip-sand">מצב הדגמה: שום דבר לא יוצא מהמחשב</span>}
-          <button type="button" className="btn" onClick={props.onClose}>חזרה לעריכה</button>
+          <button type="button" className="btn" disabled={sending} onClick={close}>חזרה לעריכה</button>
           <button type="button" className="btn btn-primary btn-send" disabled={!prepared.approval_id || busy !== null} onClick={() => void send()}>
             {busy === "send" ? <><Spinner /> שולחת…</> : prepared.demo_mode ? "שליחה (הדגמה)" : `שליחה ל-${ai}`}
           </button>
@@ -173,7 +179,7 @@ export function ReviewDialog(props: {
             )}
             {!["unknown_name", "past_report_name", "foreign_tag", "identity"].includes(b.code) && (
               <div className="row">
-                <button type="button" className="btn btn-small" onClick={props.onClose}>חזרה לעריכה</button>
+                <button type="button" className="btn btn-small" disabled={sending} onClick={close}>חזרה לעריכה</button>
               </div>
             )}
           </div>
