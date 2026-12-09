@@ -653,6 +653,15 @@ pub fn validate_repeat(repeat: Repeat) -> Result<(), DomainError> {
     Ok(())
 }
 
+/// Whether a note says something: a visit counts as summarized only with written text, in
+/// the record or the personal note. A note made by attaching a recording, whose text was
+/// never saved, leaves the visit "without a summary" (its alert stays, the calendar shows
+/// no "יש סיכום"); it still exists, so a visit that has it is kept as the rules say.
+#[must_use]
+pub fn has_summary(note: &SessionNote) -> bool {
+    !blank(&note.record) || !blank(&note.personal)
+}
+
 pub fn validate_note(note: &SessionNote) -> Result<(), DomainError> {
     patient_chosen(&note.patient_id)?;
     real_date(&note.date, "תאריך")?;
@@ -1628,6 +1637,7 @@ impl<'a> Of<'a> {
         let noted: HashSet<&str> = self
             .notes
             .iter()
+            .filter(|n| has_summary(n))
             .filter_map(|n| n.visit_id.as_deref())
             .collect();
         for visit in &self.visits {

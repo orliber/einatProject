@@ -4850,6 +4850,10 @@ fn a_recording_is_kept_with_its_note_played_and_removed() {
     // The first recording of a visit makes its note.
     let note = record(&mut core, &noam, "", Some(&held), "AAECAwQF");
     assert!(!note.id.is_empty());
+    // A note that holds only a recording is not a summary: the calendar does not say so.
+    assert!(calendar(&mut core, "2026-11-12", "2026-11-12")
+        .iter()
+        .any(|v| v.visit.id == held.id && !v.has_note));
     assert_eq!(note.visit_id.as_deref(), Some(held.id.as_str()));
     assert_eq!(note.date, "2026-11-12");
     assert!(note.record.is_empty() && note.personal.is_empty());

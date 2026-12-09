@@ -202,6 +202,8 @@ const patientKnown = (p: Patient) => {
 const orUnknown = <T extends string>(choices: readonly T[], value: T): T | "unknown" => (choices.includes(value) ? value : "unknown");
 /** One line, single spaces: what a name, a phone or a place is stored as. */
 const cleanLine = (s: string) => s.split(/\s+/).filter(Boolean).join(" ");
+/** A visit counts as summarized only with written text (`rules::has_summary`): a note made by a recording alone does not. */
+const hasSummary = (n: SessionNote) => n.record.trim() !== "" || n.personal.trim() !== "";
 const blankToNull = (s: string | null) => (s === null || s.trim() === "" ? null : s.trim());
 const whole = (n: unknown, min: number, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -724,7 +726,7 @@ export class FakeClinic {
     return {
       visit: v,
       patient_name: this.nameOf(v.patient_id),
-      has_note: this.notes.some((n) => n.visit_id === v.id),
+      has_note: this.notes.some((n) => n.visit_id === v.id && hasSummary(n)),
       overlaps: this.visits.some((o) => visitsOverlap(v, o)),
     };
   }
@@ -1704,7 +1706,7 @@ export class FakeClinic {
       return c === null ? "עדיין לא נפתח תיק לדוח" : `הדוח עדיין לא גמור (${c.approved} מתוך ${c.total} סעיפים)`;
     };
     const weeksWords = (weeks: number) => (weeks === 1 ? "שבוע" : weeks === 2 ? "שבועיים" : `${weeks} שבועות`);
-    const noted = new Set(this.notes.map((n) => n.visit_id));
+    const noted = new Set(this.notes.filter(hasSummary).map((n) => n.visit_id));
 
     for (const p of this.patients) {
       const mine = this.visits.filter((v) => v.patient_id === p.id);

@@ -488,6 +488,16 @@ fn noted_of(notes: &[SessionNote]) -> HashSet<String> {
     notes.iter().filter_map(|n| n.visit_id.clone()).collect()
 }
 
+/// The visits whose note says something: only these show "יש סיכום" (a note made by a
+/// recording alone does not). [`noted_of`] still guards a visit that has any note.
+fn summarized_of(notes: &[SessionNote]) -> HashSet<String> {
+    notes
+        .iter()
+        .filter(|n| rules::has_summary(n))
+        .filter_map(|n| n.visit_id.clone())
+        .collect()
+}
+
 fn check_today(today: &Today) -> Result<(), CoreError> {
     rules::validate_today(today).map_err(refusal)
 }
@@ -584,7 +594,7 @@ impl Book {
         rules::visit_views(
             shown,
             &names_of(&self.patients),
-            &noted_of(&self.notes),
+            &summarized_of(&self.notes),
             &rules::overlapping_ids(&self.visits),
         )
     }
@@ -1189,7 +1199,7 @@ impl Core {
         Ok(ClinicReply::Visits(rules::visit_views(
             &visits,
             &names_of(&patients(v)?),
-            &noted_of(&notes),
+            &summarized_of(&notes),
             &rules::overlapping_ids(&visits),
         )))
     }

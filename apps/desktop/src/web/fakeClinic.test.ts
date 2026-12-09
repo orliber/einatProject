@@ -641,6 +641,20 @@ describe("alerts", () => {
     expect(kinds(ask)).not.toContain("no_note");
   });
 
+  it("a note that holds only a recording is not a summary: the alert stays and the calendar says no", () => {
+    const { ask } = clinic();
+    const p = addPatient(ask);
+    const v = addVisit(ask, p.id, { status: "held", date: "2026-11-10" });
+    const n = ask({ op: "save_recording", patient_id: p.id, note_id: "", visit_id: v.id, date: v.date, mime: "audio/webm", seconds: 3, name: "fake.m4a", data: "AAECAwQF" }, "note");
+    expect(n.record).toBe("");
+    expect(alertsOf(ask).filter((a) => a.kind === "no_note").map((a) => a.visit_id)).toEqual([v.id]);
+    const view = () => ask({ op: "calendar", from: v.date, to: v.date }, "visits").find((x) => x.visit.id === v.id);
+    expect(view()?.has_note).toBe(false);
+    ask({ op: "save_note", note: { ...n, record: "רשומה בדויה" } }, "note");
+    expect(kinds(ask)).not.toContain("no_note");
+    expect(view()?.has_note).toBe(true);
+  });
+
   it("a debt is pointed out once the oldest uncovered charge is old enough", () => {
     const { ask } = clinic();
     const p = addPatient(ask);

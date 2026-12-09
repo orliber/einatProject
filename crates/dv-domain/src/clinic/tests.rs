@@ -1636,6 +1636,33 @@ fn no_note_fires_for_a_held_session_of_the_last_sixty_days() {
 }
 
 #[test]
+fn a_note_with_no_text_leaves_the_visit_without_a_summary() {
+    // Attaching a recording makes the note; she then closed the summary without saving.
+    let mut recorded = with_visits(vec![visit(
+        "v1",
+        VisitKind::Assessment,
+        "2026-11-10",
+        600,
+        VisitStatus::Held,
+    )]);
+    let mut empty = note("n1", Some("v1"), "2026-11-10");
+    empty.record = "   ".to_owned();
+    empty.recordings = vec![RecordingInfo {
+        id: "r1".to_owned(),
+        ..RecordingInfo::default()
+    }];
+    assert!(!has_summary(&empty));
+    recorded.notes = vec![empty.clone()];
+    assert!(recorded.fires(AlertKind::NoNote));
+
+    // Only the personal note written: that is a summary too.
+    empty.personal = "לבדוק שוב בפגישה הבאה".to_owned();
+    assert!(has_summary(&empty));
+    recorded.notes = vec![empty];
+    assert!(!recorded.fires(AlertKind::NoNote));
+}
+
+#[test]
 fn debt_fires_when_the_oldest_uncovered_charge_is_old_enough() {
     let owing = |date: &str| World {
         charges: vec![charge("c1", date, 40_000)],
