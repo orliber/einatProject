@@ -440,3 +440,31 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_measure_abbreviation_inside_an_instrument_name_is_not_that_measure() {
+    // "EC" in "Conners EC" is not BRIEF-P's emotional control (the walkthrough of 2026-12-08):
+    // a Conners score in the sentence is not held against it.
+    let brief = sheet("brief_p", &[("emotional_control", 68.0)]);
+    let conners = sheet("conners_ec", &[("social_atypical", 74.0)]);
+    let both = [brief.clone(), conners];
+    assert!(
+        check_scores("בשאלון Conners EC עולה קושי בתחום החברתי (T 74).", &both).is_empty(),
+        "{:?}",
+        check_scores("בשאלון Conners EC עולה קושי בתחום החברתי (T 74).", &both)
+    );
+    assert!(check_scores(
+        "במסגרת האבחון נעשה שימוש בכלים אלו: WPPSI-IV, BRIEF-P, Conners EC, ADOS-2 (מודול 2).",
+        &both
+    )
+    .is_empty());
+    // The abbreviation by itself is still the measure.
+    assert_eq!(
+        check_scores(
+            "בשליטה הרגשית (EC) התקבל ציון 55.",
+            std::slice::from_ref(&brief)
+        )
+        .len(),
+        1
+    );
+}

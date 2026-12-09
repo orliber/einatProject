@@ -1047,12 +1047,26 @@ pub fn sheet_table(sheet: &ScoreSheet) -> Result<(String, Vec<ScoreRow>, String)
             range: range_of(measure, sheet, e.value),
         })
         .collect();
-    let title = if sheet.module.trim().is_empty() {
+    let mut title = if sheet.module.trim().is_empty() {
         inst.name.clone()
     } else {
         format!("{} · מודול {}", inst.name, sheet.module.trim())
     };
-    Ok((title, rows, inst.scale_note_he.clone()))
+    // D-224: who filled the questionnaire in, so the parents' table and the setting's are
+    // never two tables with the same title (the walkthrough of 2026-12-08); and what its
+    // validity scales said, under the table, as on the sheet.
+    if let Some(rater) = sheet.rater.filter(|_| inst.raters) {
+        title.push_str(&format!(" – דיווח {}", rater.label()));
+    }
+    let mut note = inst.scale_note_he.clone();
+    if let Some(validity) = sheet.validity.filter(|_| inst.validity_scales) {
+        note.push(' ');
+        note.push_str(match validity {
+            Validity::Valid => VALIDITY_OK,
+            Validity::Doubtful => VALIDITY_DOUBTFUL,
+        });
+    }
+    Ok((title, rows, note))
 }
 
 /// A bar profile for the report (EX-2): one bar per score on a fixed axis.
@@ -1452,26 +1466,50 @@ fn fmt_mean(v: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
+/// A band above the typical one that is not atypical itself (Conners EC 60–64, "ממוצע גבוה"):
+/// named apart, never as "בטווח חריג" (the walkthrough of 2026-12-08).
+const HIGH_AVERAGE: &str = "ממוצע גבוה";
+
 /// The questionnaire scales (higher = more concern) whose score falls in a band of its own
 /// table that is not the typical one (level 1 and up), with that band (D-165). Ability scales
 /// are left out: a low band there is not "elevated", and the score's line already says it.
+/// A high-average band gets a line of its own, so it is never written as atypical.
 fn elevated_line(entries: &[(&Measure, &ScoreEntry)]) -> Option<String> {
-    let elevated: Vec<String> = entries
+    let mut elevated: Vec<String> = Vec::new();
+    let mut high: Vec<String> = Vec::new();
+    for (m, e) in entries
         .iter()
         .filter(|(m, _)| m.scale == ScoreScale::TConcern)
-        .filter_map(|(m, e)| {
-            classify(m, e.value).filter(|b| b.level >= 1).map(|b| {
-                format!(
-                    "{} – ציון {}, {}",
-                    measure_label(m),
-                    fmt_value(e.value),
-                    b.label
-                )
-            })
-        })
-        .collect();
-    (!elevated.is_empty())
-        .then(|| format!("סולמות בטווח חריג לפי הטבלה: {}\n", elevated.join("; ")))
+    {
+        let Some(b) = classify(m, e.value).filter(|b| b.level >= 1) else {
+            continue;
+        };
+        let line = format!(
+            "{} – ציון {}, {}",
+            measure_label(m),
+            fmt_value(e.value),
+            b.label
+        );
+        if b.label == HIGH_AVERAGE {
+            high.push(line);
+        } else {
+            elevated.push(line);
+        }
+    }
+    let mut out = String::new();
+    if !elevated.is_empty() {
+        out.push_str(&format!(
+            "סולמות בטווח חריג לפי הטבלה: {}\n",
+            elevated.join("; ")
+        ));
+    }
+    if !high.is_empty() {
+        out.push_str(&format!(
+            "סולמות בטווח ממוצע גבוה לפי הטבלה (מעל הטווח התקין, לא בטווח חריג): {}\n",
+            high.join("; ")
+        ));
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// What one entered score may be written as: its value, and its percentile when it has one.
@@ -1488,7 +1526,7 @@ struct Known {
 /// Short names ("מידע", "הבנה", "שפה") are ordinary words too, so only their abbreviation counts.
 fn mentions(sentence: &str, measure: &Measure) -> bool {
     let words = sentence_words(sentence);
-    if measure.abbr.chars().count() >= 2 && words.iter().any(|w| *w == measure.abbr) {
+    if abbr_named(sentence, &measure.abbr) {
         return true;
     }
     std::iter::once(measure.name_he.as_str())
@@ -1500,10 +1538,36 @@ fn mentions(sentence: &str, measure: &Measure) -> bool {
 /// to check a sentence, only to know that a number in it is that measure's own score.
 fn mentioned_at_all(sentence: &str, measure: &Measure) -> bool {
     let words = sentence_words(sentence);
-    (measure.abbr.chars().count() >= 2 && words.iter().any(|w| *w == measure.abbr))
+    abbr_named(sentence, &measure.abbr)
         || std::iter::once(measure.name_he.as_str())
             .chain(measure.aliases.iter().map(String::as_str))
             .any(|name| named_at(&words, name).next().is_some())
+}
+
+/// Whether a sentence names a measure by its abbreviation, as a word of its own: a word that
+/// is part of an instrument's name is not a measure ("EC" in "Conners EC" is not BRIEF-P's
+/// emotional control; the walkthrough of 2026-12-08).
+fn abbr_named(sentence: &str, abbr: &str) -> bool {
+    if abbr.chars().count() < 2 {
+        return false;
+    }
+    static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        let mut n: Vec<String> = instruments()
+            .into_iter()
+            .map(|i| i.name)
+            .filter(|n| n.split_whitespace().count() >= 2)
+            .collect();
+        n.sort_by_key(|n| std::cmp::Reverse(n.chars().count()));
+        n
+    });
+    let mut plain = sentence.to_owned();
+    for name in names {
+        if plain.contains(name.as_str()) {
+            plain = plain.replace(name.as_str(), " ");
+        }
+    }
+    sentence_words(&plain).contains(&abbr)
 }
 
 fn sentence_words(sentence: &str) -> Vec<&str> {
@@ -2437,6 +2501,12 @@ pub fn find_score_mentions(text: &str) -> Vec<ScoreMention> {
         let Some(sentence) = text.get(from..to) else {
             continue;
         };
+        // A sentence with no number holds no score: its names are not looked for (most of a
+        // report's sentences; this keeps opening a long case fast).
+        let numbers = score_number_spans(sentence);
+        if numbers.is_empty() {
+            continue;
+        }
         let words = word_spans(sentence);
         // Every mention in the sentence: (where it ends, instrument, measure).
         let mut named_here: Vec<(usize, usize, &Instrument, &Measure)> = Vec::new();
@@ -2471,7 +2541,7 @@ pub fn find_score_mentions(text: &str) -> Vec<ScoreMention> {
             .filter(|(_, inside)| !inside)
             .map(|(n, _)| n)
             .collect();
-        for (ns, ne, v) in score_number_spans(sentence) {
+        for (ns, ne, v) in numbers {
             // An abbreviation that is also how a score is marked ("SS 7", "T 63"), right
             // before the number: a Hebrew name before it names the measure ("בקוביות SS 7").
             let marker = |s: usize, e: usize, m: &Measure| {
@@ -3701,6 +3771,29 @@ mod tests {
             ),
             "{text}"
         );
+        // Conners EC "ממוצע גבוה" (60–64) is above the typical band but not atypical: it has
+        // its own line and is never listed as "בטווח חריג".
+        let conners = ScoreSheet {
+            instrument: "conners_ec".into(),
+            entries: [("defiant_aggressive", 61.0), ("anxiety", 67.0)]
+                .iter()
+                .map(|(k, v)| ScoreEntry {
+                    measure: (*k).into(),
+                    value: *v,
+                    note: String::new(),
+                })
+                .collect(),
+            ..brief.clone()
+        };
+        let text = format_sheet(&conners).unwrap();
+        assert!(
+            text.contains("סולמות בטווח חריג לפי הטבלה: חרדה (AN) – ציון 67, מוגבר\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("סולמות בטווח ממוצע גבוה לפי הטבלה (מעל הטווח התקין, לא בטווח חריג): התנהגות מתנגדת ותוקפנית (DA) – ציון 61, ממוצע גבוה\n"),
+            "{text}"
+        );
         // Ability scales never have an "elevated" line, even with low scores.
         let low = format_sheet(&wppsi(&[("vci", 70.0), ("psi", 72.0)])).unwrap();
         assert!(!low.contains("בטווח חריג"), "{low}");
@@ -4134,6 +4227,32 @@ mod tests {
         };
         let (title, rows, _) = sheet_table(&ados).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(title, "ADOS-2 · מודול 2");
+        // A questionnaire's table says who filled it in, and what its validity scales said.
+        let brief = ScoreSheet {
+            instrument: "brief_p".into(),
+            module: String::new(),
+            cutoff: None,
+            entries: vec![ScoreEntry {
+                measure: "shift".into(),
+                value: 70.0,
+                note: String::new(),
+            }],
+            notes: String::new(),
+            basis: None,
+            rater: Some(Rater::Teacher),
+            validity: Some(Validity::Doubtful),
+        };
+        let (title, _, note) = sheet_table(&brief).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(title, "BRIEF-P – דיווח הצוות החינוכי");
+        assert!(note.ends_with(VALIDITY_DOUBTFUL), "{note}");
+        let parents = ScoreSheet {
+            rater: Some(Rater::Parent),
+            validity: None,
+            ..brief
+        };
+        let (title, _, note) = sheet_table(&parents).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(title, "BRIEF-P – דיווח ההורים");
+        assert!(!note.contains("מדדי התקפות"), "{note}");
         assert_eq!(
             (rows[0].percentile.as_str(), rows[0].range.as_str()),
             ("—", "בנקודת החתך או מעליה (8)")

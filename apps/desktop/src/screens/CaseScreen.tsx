@@ -722,7 +722,7 @@ export function CaseScreen({ caseId, view, section }: { caseId: string; view: st
       {exporting && <ExportDialog api={api} onClose={() => setExporting(false)} />}
       {fullDraft && <ReportRunDialog api={api} onClose={() => setFullDraft(false)} />}
       {readingDoc && detail && <ReadDocsDialog inputs={detail.inputs} first={readingDoc.id} onClose={() => setReadingDoc(null)} />}
-      {sentFor !== null && <SentHistoryDialog caseId={caseId} {...(sentFor ? { place: sentFor } : {})} onClose={() => setSentFor(null)} />}
+      {sentFor !== null && <SentHistoryDialog caseId={caseId} {...(sentFor ? { place: sentFor } : {})} {...(detail ? { titles: new Map(detail.sections.map((x) => [x.key, x.title])) } : {})} onClose={() => setSentFor(null)} />}
       {/* Last, so it opens above the dialog that asked for it. */}
       {review && (
         <ReviewDialog key={review.seq} title={review.r.title} caseId={caseId} prepared={review.r.prepared} reprepare={review.r.reprepare}

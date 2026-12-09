@@ -188,7 +188,7 @@ describe("the closing strip on the report page", () => {
     const strip = await within(page).findByRole("group", { name: "סעיפי הסיום, לפי הסדר" });
     const steps = within(strip).getAllByRole("listitem");
     expect(steps.map((li) => li.className)).toEqual(["closing-step st-next", "closing-step st-later", "closing-step st-later"]);
-    await user.click(within(steps[0] as HTMLElement).getByRole("button", { name: "לבחירת האבחנות" }));
+    await user.click(within(steps[0] as HTMLElement).getByRole("button", { name: "לסעיף האבחנות" }));
     await waitFor(() => expect(document.querySelector(".a4-section.is-focus")?.id).toBe("sec-diagnoses"));
     // The contents say what is left, and the way to the file stays open.
     const contents = screen.getByRole("complementary", { name: "תוכן הדוח" });

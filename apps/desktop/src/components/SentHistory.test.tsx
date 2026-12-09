@@ -123,6 +123,8 @@ describe("SentHistoryDialog", () => {
     expect(placeLabel("sorting")).toBe("מיון החומרים לסעיפים");
     expect(placeLabel("consult")).toBe("שאלה מתוך התיק");
     expect(placeLabel("report_check")).toBe("בדיקת הדוח כולו");
+    // The case's own title wins: a section she renamed is named as she sees it.
+    expect(placeLabel("kindergarten", new Map([["kindergarten", "תפקוד במסגרת"]]))).toBe("תפקוד במסגרת");
     expect(placeLabel("letter_parents")).toBe("מכתב להורים");
     // The same name as on the letter card (most of her children are in a gan, not a school).
     expect(placeLabel("letter_school")).toBe("מכתב לצוות החינוכי");

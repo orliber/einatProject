@@ -714,7 +714,7 @@ function WriteDialog(props: { caseId: string; kind: InputKind; input?: CaseInput
     <Dialog help="material" title={props.input ? "עריכת חומר" : WRITE_TITLE[kind] ?? "הוספת טקסט"}
       subtitle="אפשר לכתוב עם שמות. הם מוסתרים לפני כל שליחה."
       onClose={() => { letGo(); props.onClose(); }} dirty={!saving && ((changed && !empty) || retitled)}
-      footer={<><span className="grow" /><button type="button" className="btn" onClick={props.onClose}>ביטול</button><button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>שמירה בתיק</button></>}>
+      footer={(close) => <><span className="grow" /><button type="button" className="btn" onClick={close}>ביטול</button><button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>שמירה בתיק</button></>}>
       <div className="stack">
         {!props.input && (
           <div className="field">

@@ -181,6 +181,45 @@ describe("a draft waiting for her", () => {
     expect(cmds.indexOf("edit_paragraph")).toBeLessThan(cmds.lastIndexOf("approve_paragraph"));
   });
 
+  it("“ביטול” and Escape over a changed paragraph ask first, as on the report page; unchanged, they close at once", async () => {
+    const { draft, user, calls } = await withDraft();
+    const first = waiting(draft)[0] as HTMLElement;
+    const before = within(first).getByText(/./, { selector: ".para-text" }).textContent ?? "";
+    await user.click(within(first).getByRole("button", { name: "עריכה" }));
+    // Unchanged: Escape closes it.
+    await user.keyboard("{Escape}");
+    expect(within(first).queryByRole("textbox", { name: "עריכת הפסקה" })).toBeNull();
+    await user.click(within(first).getByRole("button", { name: "עריכה" }));
+    const box = within(first).getByRole("textbox", { name: "עריכת הפסקה" });
+    await user.type(box, " ועוד משפט בדוי.");
+    await user.click(within(first).getByRole("button", { name: "ביטול" }));
+    const ask = within(first).getByRole("group", { name: "לבטל את העריכה?" });
+    expect(within(first).getByRole("textbox", { name: "עריכת הפסקה" })).toHaveValue(`${before} ועוד משפט בדוי.`);
+    await user.click(within(ask).getByRole("button", { name: "להמשיך לערוך" }));
+    expect(within(first).getByRole("textbox", { name: "עריכת הפסקה" })).toHaveFocus();
+    // Escape asks; a second Escape takes the question back.
+    await user.keyboard("{Escape}");
+    expect(within(first).getByRole("group", { name: "לבטל את העריכה?" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(within(first).queryByRole("group", { name: "לבטל את העריכה?" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(within(first).getByRole("button", { name: "כן, לבטל" }));
+    expect(within(first).queryByRole("textbox", { name: "עריכת הפסקה" })).toBeNull();
+    expect(within(first).getByText(before)).toBeInTheDocument();
+    expect(calls.some((c) => c.cmd === "edit_paragraph")).toBe(false);
+
+    // Her own new paragraph: empty, "ביטול" closes it; typed, it asks.
+    await user.click(within(draft).getByRole("button", { name: "+ פסקה משלי" }));
+    await user.click(within(draft).getByRole("button", { name: "ביטול" }));
+    expect(within(draft).queryByRole("textbox", { name: "פסקה חדשה" })).toBeNull();
+    await user.click(within(draft).getByRole("button", { name: "+ פסקה משלי" }));
+    await user.type(within(draft).getByRole("textbox", { name: "פסקה חדשה" }), "פסקה בדויה משלי.");
+    await user.click(within(draft).getByRole("button", { name: "ביטול" }));
+    await user.click(within(draft).getByRole("button", { name: "כן, לבטל" }));
+    expect(within(draft).queryByRole("textbox", { name: "פסקה חדשה" })).toBeNull();
+    expect(calls.some((c) => c.cmd === "add_own_paragraph")).toBe(false);
+  });
+
   it("“הסרה” takes a paragraph out of the draft", async () => {
     const { draft, user, calls } = await withDraft();
     const before = proposedCount(draft);

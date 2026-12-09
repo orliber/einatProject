@@ -109,13 +109,17 @@ export function formatSheet(sheet: ScoreSheet): string {
       out += `חוזקות וחולשות יחסיות לפי כלל אצבע, שחושב בתוכנה: הפרש של 3 נקודות ומעלה מהממוצע של הציונים ב${subGroups.join(" וב")} שהוזנו בטבלה. מובהקות ההפרש נבדקת לפי טבלאות מדריך המבחן. ${parts.join(". ")}\n`;
     }
   }
-  const elevated = checked
+  // A high-average band (Conners EC 60–64) is above the typical one but not atypical: its own line.
+  const concern = checked
     .filter((c) => c.m.scale === "t_concern")
     .flatMap((c) => {
       const b = c.m.bands.find((x) => c.v >= x.min && c.v <= x.max);
-      return b && b.level >= 1 ? [`${c.name} – ציון ${fmt(c.v)}, ${b.label}`] : [];
+      return b && b.level >= 1 ? [{ high: b.label === "ממוצע גבוה", line: `${c.name} – ציון ${fmt(c.v)}, ${b.label}` }] : [];
     });
+  const elevated = concern.filter((c) => !c.high).map((c) => c.line);
+  const highAverage = concern.filter((c) => c.high).map((c) => c.line);
   if (elevated.length) out += `סולמות בטווח חריג לפי הטבלה: ${elevated.join("; ")}\n`;
+  if (highAverage.length) out += `סולמות בטווח ממוצע גבוה לפי הטבלה (מעל הטווח התקין, לא בטווח חריג): ${highAverage.join("; ")}\n`;
   out += `${inst.scale_note_he}\n`;
   if (anyPercentile) out += "האחוזונים חושבו לפי העקומה הנורמלית.\n";
   out += "הטווחים חושבו בתוכנה לפי טבלה קבועה, לא על ידי מודל השפה.\n";

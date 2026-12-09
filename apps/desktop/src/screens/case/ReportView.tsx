@@ -403,6 +403,23 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
   /** No material is linked to it (D-210): the AI words it from her points only. */
   const unfed = !mine && s.sortable && s.source_count === 0;
   const [asking, setAsking] = useState(false);
+  /** Her own empty section opens with the points box; "ביטול" or Escape folds it to one line
+   *  (the box has nothing else to return to). Leaving the section opens it again next time. */
+  const [pointsFolded, setPointsFolded] = useState(false);
+  const pointsOpenBtn = useRef<HTMLButtonElement>(null);
+  const foldBack = useRef(false);
+  // Adjusted while rendering (not in an effect): the section left, the box opens next time.
+  const [wasFocused, setWasFocused] = useState(focused);
+  if (wasFocused !== focused) {
+    setWasFocused(focused);
+    if (!focused) setPointsFolded(false);
+  }
+  useEffect(() => {
+    if (pointsFolded && foldBack.current) {
+      foldBack.current = false;
+      pointsOpenBtn.current?.focus();
+    }
+  }, [pointsFolded]);
   const busy = preparing || job !== undefined;
   /** D-163: a closing section drafted from its own button before what it is written from is
    *  approved: asked first, as the strip asks ("להמשיך בכל זאת"). */
@@ -557,13 +574,13 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
       setChanging(false);
     } else if (isCombo(ev, KEYS.changeWithAi) || isCombo(ev, KEYS.approve)) {
       e.preventDefault();
-      if (pending.length > 0 && !mine && !busy) setChanging(true);
+      if (pending.length > 0 && !mine && !busy && editing === null) setChanging(true);
     } else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       // One press approves one draft: a held key (auto-repeat) or a press while the last
       // approval is still saving does nothing, so holding Enter never approves the report.
       if (e.repeat || job || busy || settling) return;
-      if (pending.length > 0) void approveAll();
+      if (pending.length > 0 && editing === null) void approveAll();
       // The box when it is open, else "✦ לנסח את הסעיף": a second Enter drafts.
       else if (s.paragraphs.length === 0 && canWrite) (document.getElementById(`brief-${s.key}`) ?? document.getElementById(`draft-${s.key}`))?.focus();
       else onNext();
@@ -632,10 +649,11 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
               </Popover>
             )}
             {deleting === p.id ? (
-              <span className="a4-del-ask" role="group" aria-label="מחיקת הפסקה">
+              <span className="a4-del-ask" role="group" aria-label="מחיקת הפסקה"
+                onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setDeleting(null); heading.current?.focus(); } }}>
                 <span>למחוק?</span>
                 <button type="button" className="a4-del-yes" onClick={() => void act(async () => { await ipc.rejectParagraph(caseId, p.id); setDeleting(null); })}>כן</button>
-                <button type="button" className="a4-del-no" onClick={() => setDeleting(null)}>לא</button>
+                <button type="button" className="a4-del-no" autoFocus onClick={() => { setDeleting(null); heading.current?.focus(); }}>לא</button>
               </span>
             ) : (
               <button type="button" className="a4-del" aria-label="מחיקת הפסקה" title="מחיקת הפסקה" onClick={() => { setParaPop(null); setDeleting(p.id); }}><TrashIcon /></button>
@@ -671,7 +689,7 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
   function paraKey(e: ReactKeyboardEvent, p: Section["paragraphs"][number]) {
     if (e.target !== e.currentTarget) return;
     const ev = e.nativeEvent;
-    if (isCombo(ev, KEYS.approveDraft) && pending.length > 0) {
+    if (isCombo(ev, KEYS.approveDraft) && pending.length > 0 && editing === null) {
       e.preventDefault();
       void approveAll();
     } else if (isCombo(ev, KEYS.approve)) {
@@ -762,7 +780,16 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
         const style = wish.slice(0, Math.max(0, wish.length - typed.length)).trim();
         void write(style ? `${typed}\n\n${style}` : typed, undefined, true);
       }}
-      onCancel={() => { setAsking(false); heading.current?.focus(); }}
+      onCancel={() => {
+        // In her own empty section the box is the section's resting state: it folds to one line.
+        if (mine && empty && !asking) {
+          foldBack.current = true;
+          setPointsFolded(true);
+          return;
+        }
+        setAsking(false);
+        heading.current?.focus();
+      }}
       // Folded by Escape or "ביטול", or the section left: what she typed is there when it opens again.
       onGone={(left, changed) => { if (changed) setPoints(left.text); }} />
   );
@@ -881,8 +908,10 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
           {pending.map((p) => para(p, "לחיצה לעריכה (העריכה מאשרת את הפסקה)"))}
           {focused && (
             <div className="a4-actions" role="group" aria-label={`הטיוטה של "${s.title}"`}>
-              <button type="button" className="btn btn-primary" onClick={() => void approveAll()}>✓ לאשר</button>
-              {!mine && <button type="button" className="btn" aria-expanded={changing} disabled={busy} onClick={() => setChanging(!changing)}>✦ לשנות</button>}
+              {/* A paragraph open for editing is saved or cancelled first: approving under it would
+                  approve the old text and leave the editor open in an approved section. */}
+              <button type="button" className="btn btn-primary" disabled={editing !== null} title={editing !== null ? "קודם לשמור או לבטל את העריכה" : undefined} onClick={() => void approveAll()}>✓ לאשר</button>
+              {!mine && <button type="button" className="btn" aria-expanded={changing} disabled={busy || editing !== null} onClick={() => setChanging(!changing)}>✦ לשנות</button>}
               <button type="button" className="btn" disabled={editing !== null} onClick={() => { const p = pending[0]; if (p) edit(p.id, p.text); }}>לערוך</button>
             </div>
           )}
@@ -908,7 +937,16 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
       {focused && !job && <SectionNotesFold notes={s.notes} ai={ai} />}
 
       {empty && !job && !editing && !preparing && (
-        mine && focused ? (
+        mine && focused && pointsFolded ? (
+          <div className="a4-brief">
+            <div className="row wrap-row a4-brief-row a4-brief-closed">
+              <button ref={pointsOpenBtn} type="button" className="btn btn-primary" disabled={busy} onClick={() => setPointsFolded(false)}>✦ לנסח מהנקודות</button>
+              <button type="button" className="btn" onClick={() => edit(null, "", "end")}>לכתוב בעצמי</button>
+              <span className="grow" />
+              <button type="button" className="link-small" onClick={openGuide}>דוגמאות מהדוחות שלך ←</button>
+            </div>
+          </div>
+        ) : mine && focused ? (
           <div className="a4-brief">
             {pointsBox("הנקודות שלך לסעיף", `כתבי בנקודות מה חשוב. רק הנקודות יוצאות, ו-${ai} מנסח מהן בסגנון שלך, בלי להוסיף עובדות.`)}
             <div className="row a4-brief-row">
@@ -1050,7 +1088,7 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
         </div>
       )}
       <ErrorLine error={error} />
-      {sentOpen && <SentHistoryDialog caseId={caseId} place={s.key} onClose={() => setSentOpen(false)} />}
+      {sentOpen && <SentHistoryDialog caseId={caseId} place={s.key} titles={new Map(detail.sections.map((x) => [x.key, x.title]))} onClose={() => setSentOpen(false)} />}
     </div>
   );
 }

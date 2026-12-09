@@ -620,14 +620,41 @@ impl Core {
         if paragraphs.is_empty() {
             return Err(CoreError::Refused("לא נבחר אף פריט.".to_owned()));
         }
+        // A paragraph already in the section, as she sees it, is not added again: choosing the
+        // same item twice never doubles its sentence (the walkthrough of 2026-12-08).
+        let present: Vec<String> = {
+            let identities = v.identities(case_id)?;
+            let masks = v.masks(case_id)?;
+            let practitioner = v.practitioner()?.names.first().cloned();
+            v.drafts(case_id, ADOS_SECTION)?
+                .iter()
+                .filter(|d| matches!(d.status, DraftStatus::Proposed | DraftStatus::Approved))
+                .map(|d| {
+                    shown_paragraph(
+                        &d.text_tagged,
+                        d.author,
+                        &identities,
+                        practitioner.as_deref(),
+                        &masks,
+                    )
+                    .trim()
+                    .to_owned()
+                })
+                .collect()
+        };
         let mut added = 0u32;
         for (heading, text) in paragraphs {
-            self.add_own_paragraph(
-                case_id,
-                ADOS_SECTION,
-                &dv_domain::with_subheading(&text, &heading),
-            )?;
+            let whole = dv_domain::with_subheading(&text, &heading);
+            if present.iter().any(|p| p == whole.trim()) {
+                continue;
+            }
+            self.add_own_paragraph(case_id, ADOS_SECTION, &whole)?;
             added += 1;
+        }
+        if added == 0 {
+            return Err(CoreError::Refused(
+                "המשפטים שבחרת כבר נמצאים בסעיף.".to_owned(),
+            ));
         }
         Ok(added)
     }

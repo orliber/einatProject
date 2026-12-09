@@ -7,6 +7,7 @@
 // Folded into one quiet line until opened (the writing page stays clean).
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useKept } from "../kept";
 import { useApp } from "../App";
 import { ipc, type AdosItem } from "../ipc/client";
 import { ErrorLine } from "./ui";
@@ -27,9 +28,11 @@ export function byArea(items: readonly AdosItem[]): [string, AdosItem[]][] {
 export function AdosItemsPanel(props: { caseId: string; onAdded: () => Promise<void> | void }) {
   const { fail, notify } = useApp();
   const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useState<Record<string, string>>({});
+  // Kept while the vault is open (memory only): her choices are there when she comes back
+  // from another section, as she left them.
+  const [picked, setPicked] = useKept<Record<string, string>>(`case:${props.caseId}:ados:picked`, {});
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`case:${props.caseId}:ados:open`, false);
   const adding = useRef(false);
   const items = useQuery({
     queryKey: ["ados-items", props.caseId],

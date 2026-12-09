@@ -301,6 +301,25 @@ describe("the materials of a case", () => {
     expect(held()).toEqual([]);
   });
 
+  it("“ביטול” in a typed session note asks first, as Escape and × do, and keeps the note held until she says so", async () => {
+    const { user, calls } = await openMaterials();
+    const held = () => calls.filter((c) => c.cmd === "hold_unsaved").at(-1)?.args.edits as unknown[] | undefined;
+    await user.click(screen.getByRole("button", { name: "הוספה לתצפית ומפגשים" }));
+    await user.click(await screen.findByRole("menuitem", { name: "רישום מפגש" }));
+    const editor = await screen.findByRole("dialog", { name: "רישום מפגש" });
+    await user.type(within(editor).getByLabelText("הטקסט"), "רישום בדוי של מפגש.");
+    await holdNow();
+    expect(held()).toHaveLength(1);
+    await user.click(within(editor).getByRole("button", { name: "ביטול" }));
+    // Still open, the note still there, and asked.
+    expect(screen.getByRole("dialog", { name: "רישום מפגש" })).toBe(editor);
+    expect(within(editor).getByLabelText("הטקסט")).toHaveValue("רישום בדוי של מפגש.");
+    await user.click(within(editor).getByRole("button", { name: "לסגור בלי לשמור" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "רישום מפגש" })).toBeNull());
+    await holdNow();
+    expect(held()).toEqual([]);
+  });
+
   it("the sections a material feeds are hers to change", async () => {
     const { user, app, calls } = await openMaterials();
     await user.click(within(list()).getByRole("button", { name: /שיחה עם הגננת/ }));

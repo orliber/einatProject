@@ -180,7 +180,7 @@ export function ClosingFlow({ api, current, onPick }: { api: CaseApi; current: s
                 <button type="button" className="link-btn" onClick={() => onPick(first.key, true)}>לאישור</button>
               )}
               {step.id === "diagnoses" && step.state !== "done" && step.state !== "waiting" && first && (
-                <button type="button" className="link-btn" onClick={() => onPick(first.key, true)}>לבחירת האבחנות</button>
+                <button type="button" className="link-btn" onClick={() => onPick(first.key, true)}>לסעיף האבחנות</button>
               )}
               {step.id === "dsm_recommendations" && step.state !== "done" && step.state !== "waiting" && (
                 active.length > 0 && heldForDiagnoses ? (
