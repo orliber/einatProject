@@ -1666,6 +1666,28 @@ fn difference(chars: &[char], start: usize) -> bool {
 
 /// Numbers in a sentence that could be scores: not part of a test's name ("ADOS-2",
 /// "WPPSI-IV"), not an age or a time ("5:4"), not inside a word.
+/// The word before a DSM-5 severity level ("ברמה 1").
+const LEVEL_WORDS: [&str; 5] = ["רמה", "ברמה", "ורמה", "לרמה", "וברמה"];
+
+/// "ברמה 1 בתחום התקשורת החברתית": a DSM-5 level, not a score of the measure named after it.
+fn dsm_level(chars: &[char], start: usize) -> bool {
+    let before: String = chars.get(..start).unwrap_or_default().iter().collect();
+    before
+        .trim_end()
+        .rsplit(char::is_whitespace)
+        .next()
+        .is_some_and(|w| LEVEL_WORDS.contains(&w))
+}
+
+/// "299.00 F84.0": the DSM code before the ICD one is a code, not a score.
+fn diagnosis_code(chars: &[char], end: usize) -> bool {
+    let mut j = end;
+    while chars.get(j).is_some_and(|c| *c == ' ') {
+        j += 1;
+    }
+    chars.get(j) == Some(&'F') && chars.get(j + 1).is_some_and(char::is_ascii_digit)
+}
+
 fn score_numbers(sentence: &str) -> Vec<String> {
     let chars: Vec<char> = sentence.chars().collect();
     let mut out = Vec::new();
@@ -1686,8 +1708,9 @@ fn score_numbers(sentence: &str) -> Vec<String> {
         let after = chars.get(i).copied();
         let in_name = before == Some('-')
             && at(start.checked_sub(2)).is_some_and(|c| c.is_ascii_alphabetic());
-        let glued =
-            before.is_some_and(char::is_alphabetic) || after.is_some_and(char::is_alphabetic);
+        // "[קלינאית_1]": the number of a tag the filter wrote, not a score.
+        let glued = before.is_some_and(|c| c.is_alphabetic() || c == '_')
+            || after.is_some_and(char::is_alphabetic);
         let time = after == Some(':') || before == Some(':');
         // A date ("12.3.2026") has two points; a score never has more than one (D-145).
         let date = chars
@@ -1697,6 +1720,8 @@ fn score_numbers(sentence: &str) -> Vec<String> {
             || glued
             || time
             || date
+            || dsm_level(&chars, start)
+            || diagnosis_code(&chars, i)
             || age_or_span(&chars, start, i)
             || difference(&chars, start))
         {
@@ -4257,6 +4282,47 @@ mod tests {
             (rows[0].percentile.as_str(), rows[0].range.as_str()),
             ("—", "בנקודת החתך או מעליה (8)")
         );
+    }
+
+    /// A DSM-5 level beside "התקשורת החברתית", and the diagnosis code, are not ASRS scores
+    /// (found in the full-length walkthrough of 2026-12-09).
+    #[test]
+    fn a_dsm_level_a_diagnosis_code_or_a_tag_number_is_not_read_as_a_score() {
+        let asrs = ScoreSheet {
+            instrument: "asrs".into(),
+            module: String::new(),
+            cutoff: None,
+            entries: vec![ScoreEntry {
+                measure: "social_communication".into(),
+                value: 70.0,
+                note: String::new(),
+            }],
+            notes: String::new(),
+            basis: None,
+            rater: None,
+            validity: None,
+        };
+        for text in [
+            "תפקודו עונה לקריטריונים של ה-DSM-5 להפרעת תקשורת ראשונית (ASD), ברמה 1 בתחום התקשורת החברתית וברמה 1 בתחום ההתנהגויות החוזרות.",
+            "הפרעה על הרצף האוטיסטי (Autism Spectrum Disorder; 299.00 F84.0), רמה 1 בתחום התקשורת החברתית.",
+        ] {
+            assert!(check_scores(text, std::slice::from_ref(&asrs)).is_empty(), "{text}");
+        }
+        // The number inside a tag ("[קלינאית_1]") beside a measure's name is not a score.
+        let wppsi = ScoreSheet {
+            instrument: "wppsi_iv".into(),
+            entries: vec![ScoreEntry {
+                measure: "vocabulary".into(),
+                value: 13.0,
+                note: String::new(),
+            }],
+            ..asrs.clone()
+        };
+        let tagged = "בשיחה עם [קלינאית_1] היא מתארת התקדמות טובה מאוד באוצר המילים.";
+        assert!(check_scores(tagged, &[wppsi]).is_empty());
+        // A real score after the same words is still checked.
+        let wrong = "בשאלון ASRS, בתחום התקשורת החברתית התקבל ציון T 64.";
+        assert!(!check_scores(wrong, std::slice::from_ref(&asrs)).is_empty());
     }
 
     #[test]
