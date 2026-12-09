@@ -409,11 +409,12 @@ export const ipc = {
   setNoteLeft: (caseId: string, draftId: string | null, key: string, left: boolean) =>
     call("set_note_left", { caseId, draftId, key, left }),
   /** With `parents`, the parents' version (round 55, D-095): built here, nothing is sent. */
-  exportReport: (caseId: string, password: string | null, parents: ParentsOptions | null = null) =>
-    call("export_report", { caseId, password, parents }),
+  /** `appendix`: the score tables at the end, only when she ticks it (off by default). */
+  exportReport: (caseId: string, password: string | null, parents: ParentsOptions | null = null, appendix = false) =>
+    call("export_report", { caseId, password, parents, appendix }),
   /** EX-3: a print-only PDF (cannot be changed; opens without a password, D-081). */
-  exportPdf: (caseId: string, password: string | null, parents: ParentsOptions | null = null) =>
-    call("export_pdf", { caseId, password, parents }),
+  exportPdf: (caseId: string, password: string | null, parents: ParentsOptions | null = null, appendix = false) =>
+    call("export_pdf", { caseId, password, parents, appendix }),
   /** When this vault exported exactly this file (PDF, Word or letter), or `null` (changed, or not made here). */
   checkOriginal: async (file: File): Promise<number | null> => {
     // Refused before the file is read, the way the core refuses it (25 MB, D-120).

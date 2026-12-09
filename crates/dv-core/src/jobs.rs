@@ -1295,11 +1295,21 @@ impl Core {
         case_id: &str,
         format: ExportFormat,
         parents: Option<crate::ParentsOptions>,
+        appendix: bool,
     ) -> Result<ExportJob, CoreError> {
-        let (report, check) = match parents {
+        let (mut report, check) = match parents {
             Some(options) => self.build_parents_report(case_id, options)?,
             None => self.build_report(case_id)?,
         };
+        // The score tables' appendix only when she ticks it, each time (Einat, 2026-12-09):
+        // without it, the tables built for the count in the dialog are wiped, not printed.
+        if !appendix {
+            let mut gone = dv_export::Report {
+                tables: std::mem::take(&mut report.tables),
+                ..dv_export::Report::default()
+            };
+            gone.wipe();
+        }
         if !check.blocking.is_empty() {
             return Err(CoreError::Refused(check.blocking.join(" · ")));
         }
@@ -1322,15 +1332,17 @@ impl Core {
         case_id: &str,
         password: Option<&str>,
     ) -> Result<ExportJob, CoreError> {
-        self.begin_export_report_as(case_id, password, None)
+        self.begin_export_report_as(case_id, password, None, false)
     }
 
-    /// The Word file, full or (with `parents`) the parents' version (round 55, D-095).
+    /// The Word file, full or (with `parents`) the parents' version (round 55, D-095), with
+    /// the score tables' appendix only when `appendix` (off unless she ticks it).
     pub fn begin_export_report_as(
         &mut self,
         case_id: &str,
         password: Option<&str>,
         parents: Option<crate::ParentsOptions>,
+        appendix: bool,
     ) -> Result<ExportJob, CoreError> {
         let template = self.template_bytes()?;
         self.export_job(
@@ -1340,6 +1352,7 @@ impl Core {
                 password: password.map(|p| Zeroizing::new(p.to_owned())),
             },
             parents,
+            appendix,
         )
     }
 
@@ -1351,15 +1364,17 @@ impl Core {
         case_id: &str,
         password: Option<&str>,
     ) -> Result<ExportJob, CoreError> {
-        self.begin_export_pdf_as(case_id, password, None)
+        self.begin_export_pdf_as(case_id, password, None, false)
     }
 
-    /// The locked PDF, full or (with `parents`) the parents' version (round 55, D-095).
+    /// The locked PDF, full or (with `parents`) the parents' version (round 55, D-095), with
+    /// the score tables' appendix only when `appendix`.
     pub fn begin_export_pdf_as(
         &mut self,
         case_id: &str,
         password: Option<&str>,
         parents: Option<crate::ParentsOptions>,
+        appendix: bool,
     ) -> Result<ExportJob, CoreError> {
         self.export_job(
             case_id,
@@ -1369,6 +1384,7 @@ impl Core {
                     .map(|p| Zeroizing::new(p.to_owned())),
             },
             parents,
+            appendix,
         )
     }
 
