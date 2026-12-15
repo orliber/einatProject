@@ -2042,6 +2042,7 @@ fn fixed_prompt_text_never_collides_with_a_childs_name() {
     let mut body: Vec<Value> = [
         dv_ai::prompts::DRAFTING_RULES,
         dv_ai::prompts::DEFAULT_STYLE,
+        dv_ai::prompts::INSTRUMENT_GLOSSARY,
         dv_ai::prompts::OUTPUT_RULES,
         dv_ai::prompts::CONSULT_RULES,
         dv_ai::prompts::RESEARCH_RULES,
