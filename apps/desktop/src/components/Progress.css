@@ -52,29 +52,68 @@
     opacity: 0.45;
   }
 }
-/* What the AI is writing, as it writes (D-203): plain text, the newest line in view. */
+/* What the AI is writing, as it writes (D-203, D-228): read like the finished text. The letters
+   of the report, a paragraph for a paragraph, a thin line beside it where it stands alone,
+   and a quiet mark where the next word comes. Text only. */
 .live-text {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 16em;
   overflow-y: auto;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--surface-alt);
+  scrollbar-width: thin;
+  padding-block: 2px;
+  padding-inline: 14px 4px;
+  border-inline-start: 2px solid var(--primary-line);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.7;
   color: var(--ink);
-  line-height: 1.6;
 }
-.live-caret {
+.live-text > p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  min-height: 1.7em;
+}
+.live-text > p:last-child {
+  margin-bottom: 0;
+}
+/* Lines that scrolled away fade out at the top, instead of being cut mid letter. */
+.live-text.is-scrolled {
+  mask-image: linear-gradient(to bottom, transparent, #000 2.2em);
+}
+/* On the page of the report the text takes its place in the page, with no box that scrolls
+   inside the page: the draft that replaces it lands where the words already are. */
+.a4-writing .live-text,
+.writing-card .live-text {
+  max-height: none;
+  overflow: visible;
+  margin-top: 4px;
+  padding-inline: 0;
+  border: 0;
+  text-align: justify;
+}
+/* Where the next word comes: a thin line after the last word, breathing slowly. */
+.live-text > p:last-child::after,
+.live-text .rich > :is(p, h3, h4):last-child::after,
+.live-text .rich > :is(ol, ul):last-child > li:last-child::after {
+  content: "";
   display: inline-block;
-  width: 0.5em;
-  height: 1em;
-  margin-inline-start: 2px;
-  vertical-align: text-bottom;
+  width: 2px;
+  height: 1.05em;
+  margin-inline-start: 3px;
+  vertical-align: -0.18em;
+  border-radius: 1px;
   background: var(--primary);
-  animation: progress-pulse 1s ease-in-out infinite;
+  animation: live-breathe 1.2s ease-in-out infinite;
+}
+@keyframes live-breathe {
+  50% {
+    opacity: 0.15;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .live-caret {
+  .live-text > p:last-child::after,
+  .live-text .rich > :is(p, h3, h4):last-child::after,
+  .live-text .rich > :is(ol, ul):last-child > li:last-child::after {
     animation: none;
   }
   .progress-fill {
@@ -82,5 +121,12 @@
   }
   .progress-fill.waiting {
     animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .live-text > p:last-child::after,
+  .live-text .rich > :is(p, h3, h4):last-child::after,
+  .live-text .rich > :is(ol, ul):last-child > li:last-child::after {
+    background: CanvasText;
   }
 }
