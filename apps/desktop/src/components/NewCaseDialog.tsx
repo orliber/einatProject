@@ -135,11 +135,16 @@ export function NameMatches({ found }: { found: NameMatch[] }) {
   );
 }
 
+/** The template of an emotional evaluation, as the core names it. */
+export const EMOTIONAL_TEMPLATE = "emotional-v1";
+
 export function NewCaseDialog({ onClose, onCreated, folderId = null }: { onClose: () => void; onCreated: (id: string) => void; folderId?: string | null }) {
   const { fail } = useApp();
   const ai = useAi();
   const [code, setCode] = useState(`תיק-${nextCode()}`);
   const [gender, setGender] = useState<GrammaticalGender>("male");
+  /** D-228: a full assessment, or an emotional evaluation (a report of another kind). */
+  const [kind, setKind] = useState<"full" | "emotional">("full");
   const [years, setYears] = useState("");
   const [months, setMonths] = useState("");
   const [consent, setConsent] = useState(false);
@@ -181,6 +186,7 @@ export function NewCaseDialog({ onClose, onCreated, folderId = null }: { onClose
           current_section: null,
           retention_until: null,
           consent: consentToSave(null, consent, consentDate, consentBy),
+          ...(kind === "emotional" ? { template: EMOTIONAL_TEMPLATE } : {}),
         },
         toIdentityInputs(rows),
       );
@@ -230,6 +236,15 @@ export function NewCaseDialog({ onClose, onCreated, folderId = null }: { onClose
           </fieldset>
           <AgeField idPrefix="nc" years={years} months={months} onChange={(y, m) => { setYears(y); setMonths(m); }} />
         </div>
+
+        <fieldset className="field plain">
+          <legend className="label">סוג הדוח</legend>
+          <div className="row wrap">
+            <label className="radio"><input type="radio" name="kind" checked={kind === "full"} onChange={() => setKind("full")} /> אבחון פסיכולוגי מלא</label>
+            <label className="radio"><input type="radio" name="kind" checked={kind === "emotional"} onChange={() => setKind("emotional")} /> הערכה רגשית</label>
+          </div>
+          {kind === "emotional" && <p className="hint">דוח קצר יותר: בלי כלים, ציונים, DSM ורשימת אבחנות, ועם תצפית משפחתית. סוג הדוח נקבע בפתיחת התיק ואינו משתנה אחר כך.</p>}
+        </fieldset>
 
         <div className="stack" style={{ gap: 8 }}>
           <span className="label">שמות שיוסתרו</span>

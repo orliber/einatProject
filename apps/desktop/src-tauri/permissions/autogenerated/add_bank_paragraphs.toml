@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-bank-paragraphs"
+description = "Enables the add_bank_paragraphs command without any pre-configured scope."
+commands.allow = ["add_bank_paragraphs"]
+
+[[permission]]
+identifier = "deny-add-bank-paragraphs"
+description = "Denies the add_bank_paragraphs command without any pre-configured scope."
+commands.deny = ["add_bank_paragraphs"]

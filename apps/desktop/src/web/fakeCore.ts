@@ -51,8 +51,14 @@ import type { SystemCheckResult } from "../ipc/generated/SystemCheckResult";
 import { daysAgo, kindLabel } from "../i18n/he";
 import institute from "../../../../templates/institute-v1.json";
 import structure from "../../../../templates/report_structure.json";
+import emotional from "../../../../templates/emotional-v1.json";
+import phraseBank from "./phraseBank.json";
 import adosItems from "./adosItems.json";
 import type { AdosChoice } from "../ipc/generated/AdosChoice";
+import type { BankChoice } from "../ipc/generated/BankChoice";
+import type { BankGroup } from "../ipc/generated/BankGroup";
+import type { CompletenessNote } from "../ipc/generated/CompletenessNote";
+import type { PrimaryAxis } from "../ipc/generated/PrimaryAxis";
 import type { AdosItem } from "../ipc/generated/AdosItem";
 import type { DsmOutcome } from "../ipc/generated/DsmOutcome";
 import { readDocx } from "./docx";
@@ -146,6 +152,27 @@ type Pending =
   | { type: "sort"; caseId: string; materials: { id: string; count: number; content: string }[] };
 
 const SECTIONS = structure.parts.flatMap((p) => p.sections.map((s) => ({ ...s, part: p.title, inputs: s.inputs as InputKind[] })));
+/** An emotional evaluation's sections (D-228): a report of its own. */
+const EMOTIONAL_SECTIONS = emotional.parts.flatMap((p) => p.sections.map((s) => ({ ...s, part: p.title, inputs: s.inputs as InputKind[] })));
+const EMOTIONAL_GUIDES = new Map<string, string>(EMOTIONAL_SECTIONS.map((s) => [s.key, "guide" in s ? String(s.guide) : ""] as const));
+const EMOTIONAL_TEMPLATE = "emotional-v1";
+/** The sections of a case's report, by the template it was opened with. */
+function sectionsOf(meta: CaseMeta) {
+  return meta.template === EMOTIONAL_TEMPLATE ? EMOTIONAL_SECTIONS : SECTIONS;
+}
+/** Her bank of wording (D-227), as the core words it with no case (masculine). */
+const PHRASE_BANK = phraseBank as BankGroup[];
+/** The check of the whole report (D-230), the few rules the preview shows. */
+function completenessOf(meta: CaseMeta, text: (key: string) => string): CompletenessNote[] {
+  const out: CompletenessNote[] = [];
+  if (text("dsm") && !meta.dsm_outcome) out.push({ section: "dsm", text: "עוד לא סימנת את ההכרעה לפי DSM-5 (עונה, אינו עונה או חשד). בלי הסימון התוכנה אינה בודקת שהסעיף והסיכום תואמים אותה." });
+  if (/אינטנסיבי וחריג[:.\s]*$/m.test(text("dsm") + "\n" + text("communication"))) out.push({ section: "dsm", text: "כתוב שיש תחומי עניין מוגבלים, ולא כתוב איזה תחום." });
+  if (text("summary") && text("dsm") && !/ראשוני|משני|מיסוך|מסוו|ציר ראשון/.test(text("summary"))) out.push({ section: "summary", text: "בסיכום אין משפט שאומר מה ראשוני ומה משני. זה הלב של הסיכום." });
+  if (meta.primary_axis && meta.primary_axis !== "communication" && meta.dsm_outcome === "met") out.push({ section: "summary", text: "קבעת שהקושי הראשוני אינו בתקשורת, וההכרעה לפי DSM-5 היא שהקריטריונים מתקיימים. כדאי לבדוק ששתי ההכרעות מתיישבות." });
+  if (meta.dsm_outcome === "not_met" && /אוטיס|ASD/.test(text("diagnoses")) && !/חשד/.test(text("diagnoses"))) out.push({ section: "diagnoses", text: "ההכרעה היא שהקריטריונים אינם מתקיימים, וברשימת האבחנות כתובה אבחנה של הספקטרום האוטיסטי." });
+  if (text("recommendations").includes("ביטוח לאומי") && meta.dsm_outcome !== "met" && !text("diagnoses")) out.push({ section: "recommendations", text: "בהמלצות יש פנייה לביטוח לאומי, ובדוח לא נקבעה אבחנה שמזכה בה." });
+  return out;
+}
 /** The institute's guide of each section (round 29), by key: the fake's report keeps the old
  *  template's sections, whose keys the institute's has too. */
 const INSTITUTE_GUIDES = new Map<string, string>(
@@ -710,7 +737,7 @@ export class FakeCore {
       missing: SORTABLE.filter((s) => !routing.some((r) => r.feeds.includes(s.key))).map((s) => s.title),
       prior_order: priorOrder(c.inputs, routing),
       retention_default: `${new Date(c.created * 1000).getFullYear() + Math.max(7, 25 - (c.meta.age?.years ?? 25))}-${new Date(c.created * 1000).toISOString().slice(5, 10)}`,
-      sections: SECTIONS.map((s) => {
+      sections: sectionsOf(c.meta).map((s) => {
         const drafts = c.drafts.filter((d) => d.section === s.key && d.status !== "rejected" && d.status !== "superseded");
         return {
           key: s.key, title: s.title, part: s.part,
@@ -725,7 +752,7 @@ export class FakeCore {
           // The fake's cases are in the old template, where every section is drafted unless she
           // changed it in settings (round 30).
           mode: this.modes.get(s.key) ?? "ai",
-          guide: this.guides.get(s.key) ?? INSTITUTE_GUIDES.get(s.key) ?? "",
+          guide: this.guides.get(s.key) ?? (c.meta.template === EMOTIONAL_TEMPLATE ? EMOTIONAL_GUIDES.get(s.key) : undefined) ?? INSTITUTE_GUIDES.get(s.key) ?? "",
           guide_is_default: !this.guides.has(s.key),
           guide_learned_from: 0,
           case_guide: c.meta.guides?.[s.key] ?? "",
@@ -1297,6 +1324,47 @@ export class FakeCore {
         if (added === 0) fail("refused", "המשפטים שבחרת כבר נמצאים בסעיף.");
         return added;
       }
+      case "phrase_bank": {
+        const c = this.find(a.caseId);
+        const keys = sectionsOf(c.meta).map((x) => x.key);
+        return PHRASE_BANK.filter((g) => keys.includes(g.section));
+      }
+      case "add_bank_paragraphs": {
+        // Joined as the core joins them (the preview words every child in the masculine).
+        const c = this.find(a.caseId);
+        const section = String(a.sectionKey);
+        const choices = a.choices as BankChoice[];
+        const groups = PHRASE_BANK.filter((g) => g.section === section && sectionsOf(c.meta).some((x) => x.key === section));
+        if (groups.length === 0) fail("not_found", "הסעיף לא נמצא");
+        if (choices.length === 0) fail("refused", "לא נבחר אף ניסוח.");
+        const texts: string[] = [];
+        for (const g of groups) {
+          const chosen = g.items.flatMap((i) => {
+            const picked = choices.find((x) => x.group === g.key && x.item === i.key);
+            const option = i.options.find((o) => o.key === picked?.option);
+            return option ? [option.text] : [];
+          });
+          if (chosen.length === 0) continue;
+          if (g.join === "each") texts.push(...chosen);
+          else if (g.join === "lines") texts.push([g.lead, ...chosen, g.tail].filter(Boolean).join("\n"));
+          else texts.push([g.lead, chosen.join(" "), g.tail].filter(Boolean).join(" "));
+        }
+        let added = 0;
+        for (const text of texts) {
+          if (c.drafts.some((d) => d.section === section && (d.status === "approved" || d.status === "proposed") && d.text.trim() === text.trim())) continue;
+          c.drafts.push({ id: newId("d"), section, text, status: "approved" as const, byAi: false, sources: [] });
+          added += 1;
+        }
+        if (added === 0) fail("refused", "הניסוחים שבחרת כבר נמצאים בסעיף.");
+        return added;
+      }
+      case "set_primary_axis": {
+        const c = this.find(a.caseId);
+        const axis = a.axis as PrimaryAxis | null;
+        if (axis === null) delete c.meta.primary_axis;
+        else c.meta.primary_axis = axis;
+        return null;
+      }
       case "set_practitioner":
         this.practitioner = a.names as string[];
         return null;
@@ -1802,6 +1870,7 @@ export class FakeCore {
           included_sections: d.sections.filter((s) => s.approved).length, score_tables: c.sheets.size, file_name: `דוח אבחון – ${c.meta.code}.docx`,
           parents_left_out: 0, parents_chart_rows: c.sheets.size > 0 ? 3 : 0,
           polish_notes: d.sections.reduce((n, s) => n + s.paragraphs.filter((p) => p.status === "approved").reduce((m, p) => m + p.polish.length, 0), 0),
+          completeness: completenessOf(c.meta, (key) => d.sections.find((x) => x.key === key)?.paragraphs.filter((p) => p.status === "approved").map((p) => p.text).join("\n") ?? ""),
         } satisfies ExportCheck;
       }
       case "left_notes": {

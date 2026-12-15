@@ -115,7 +115,38 @@ pub fn polish_notes(text: &str) -> Vec<String> {
     for n in wording(&outside) {
         push(n);
     }
+    for n in handed_down(&masked) {
+        push(n);
+    }
     out
+}
+
+/// The typing mistakes that pass from one of her reports to the next with the copied
+/// sentence (D-227): each with the wording it should be.
+const HANDED_DOWN: &[(&str, &str)] = &[
+    ("המקודמת", "המוקדמת"),
+    ("addition", "edition"),
+    ("Addition", "Edition"),
+    ("Wippsi", "WPPSI"),
+    ("ציון ככלי", "ציון כללי"),
+    ("DSM-V", "DSM-5"),
+    ("DSM V", "DSM-5"),
+];
+
+fn handed_down(masked: &str) -> Vec<String> {
+    HANDED_DOWN
+        .iter()
+        .filter(|(wrong, _)| {
+            masked.match_indices(wrong).any(|(at, _)| {
+                // "DSM-V" and not a longer word that only begins like it.
+                !masked
+                    .get(at + wrong.len()..)
+                    .and_then(|r| r.chars().next())
+                    .is_some_and(char::is_alphanumeric)
+            })
+        })
+        .map(|(wrong, right)| format!("שגיאת הקלדה שחוזרת בדוחות: \"{wrong}\" – כנראה \"{right}\""))
+        .collect()
 }
 
 /// The text with every `[...]` on one line (up to 80 characters inside) as one [`TAG`].
@@ -598,6 +629,16 @@ fn wording(masked: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mistakes_handed_down_between_reports_are_pointed_out() {
+        let notes = polish_notes("הסימנים הופיעו בילדות המקודמת, לפי DSM-V.");
+        assert!(notes.iter().any(|n| n.contains("המוקדמת")), "{notes:?}");
+        assert!(notes.iter().any(|n| n.contains("DSM-5")), "{notes:?}");
+        assert!(polish_notes("הסימנים הופיעו בילדות המוקדמת, לפי DSM-5.")
+            .iter()
+            .all(|n| !n.contains("שגיאת הקלדה")));
+    }
 
     fn has(text: &str, part: &str) -> bool {
         polish_notes(text).iter().any(|n| n.contains(part))

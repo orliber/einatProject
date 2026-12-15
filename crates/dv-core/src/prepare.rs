@@ -595,7 +595,12 @@ fn build_section(
     let guide_tagged = match &read.severity {
         Some(text) => {
             let out = run(text)?;
-            review.add("רמת החומרה שקבעת".to_owned(), &out);
+            let label = if read.section.key == "dsm" {
+                "רמת החומרה שקבעת"
+            } else {
+                "ההכרעה שקבעת"
+            };
+            review.add(label.to_owned(), &out);
             if guide_tagged.is_empty() {
                 out.tagged
             } else {
@@ -1468,8 +1473,23 @@ impl Core {
                 let template = g.is_default && g.learned_from == 0 && g.case.trim().is_empty();
                 (g.text(), template)
             };
-            let severity = (section.key == "dsm" && !points && letter.is_none())
-                .then(|| dv_domain::dsm_request(meta.dsm_outcome, meta.dsm_severity.as_ref()));
+            // Her decisions go with the request as fixed words: the DSM outcome and levels
+            // with the DSM section, and what is primary (D-229) with the summary and the
+            // recommendations.
+            let severity = if points || letter.is_some() {
+                None
+            } else {
+                match section.key.as_str() {
+                    "dsm" => Some(dv_domain::dsm_request(
+                        meta.dsm_outcome,
+                        meta.dsm_severity.as_ref(),
+                    )),
+                    "summary" | "recommendations" => {
+                        meta.primary_axis.map(|a| a.request_text().to_owned())
+                    }
+                    _ => None,
+                }
+            };
             Texts::Section(Box::new(SectionRead {
                 age: meta.age.map(dv_domain::Age::in_words),
                 gender: meta.child_gender,

@@ -9,12 +9,39 @@ use crate::{DomainError, InputKind};
 
 const DEFAULT_STRUCTURE: &str = include_str!("../../../templates/report_structure.json");
 const INSTITUTE_STRUCTURE: &str = include_str!("../../../templates/institute-v1.json");
+const EMOTIONAL_STRUCTURE: &str = include_str!("../../../templates/emotional-v1.json");
 
 /// The template of the cases opened before the institute's (`report_structure.json`).
 pub const DEFAULT_TEMPLATE: &str = "developmental-assessment-v1";
 
 /// The institute's report (D-066): the template of every new case.
 pub const INSTITUTE_TEMPLATE: &str = "institute-v1";
+
+/// An emotional evaluation (D-228): a report of another kind. No list of tools, no scores,
+/// no DSM and no list of diagnoses; a family observation by dyads, and the emotional part
+/// in her eight fixed slots.
+pub const EMOTIONAL_TEMPLATE: &str = "emotional-v1";
+
+/// The title on an emotional evaluation. The title in her settings is that of the full
+/// assessment, and this report is not one.
+pub const EMOTIONAL_TITLE: &str = "דוח הערכה רגשית";
+
+/// The title on the report of a case: her own, except on an emotional evaluation.
+pub fn report_title<'a>(template: Option<&str>, own: &'a str) -> &'a str {
+    if template == Some(EMOTIONAL_TEMPLATE) {
+        EMOTIONAL_TITLE
+    } else {
+        own
+    }
+}
+
+/// Every template a case can be in, the oldest first: `None` is a case from before templates
+/// were kept with it.
+pub const TEMPLATES: [Option<&str>; 3] = [
+    Some(DEFAULT_TEMPLATE),
+    Some(INSTITUTE_TEMPLATE),
+    Some(EMOTIONAL_TEMPLATE),
+];
 
 /// Who writes a section's first draft.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -128,6 +155,7 @@ impl ReportStructure {
         match template {
             None => Self::load_default(),
             Some(INSTITUTE_TEMPLATE) => Self::parse(INSTITUTE_STRUCTURE),
+            Some(EMOTIONAL_TEMPLATE) => Self::parse(EMOTIONAL_STRUCTURE),
             Some(t) if t == DEFAULT_TEMPLATE => Self::load_default(),
             Some(t) => Err(DomainError::ReportStructure(format!(
                 "unknown template {t}"
@@ -171,6 +199,19 @@ impl ReportStructure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_emotional_evaluation_carries_its_own_title() {
+        assert_eq!(
+            report_title(Some(EMOTIONAL_TEMPLATE), "דוח אבחון"),
+            EMOTIONAL_TITLE
+        );
+        assert_eq!(
+            report_title(Some(INSTITUTE_TEMPLATE), "דוח אבחון"),
+            "דוח אבחון"
+        );
+        assert_eq!(report_title(None, "דוח אבחון"), "דוח אבחון");
+    }
 
     #[test]
     fn default_structure_has_the_sixteen_sections_of_the_report() {

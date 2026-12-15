@@ -54,6 +54,10 @@ import type { LibraryLine } from "./generated/LibraryLine";
 import type { SectionLibrary } from "./generated/SectionLibrary";
 import type { DsmOutcome } from "./generated/DsmOutcome";
 import type { AdosChoice } from "./generated/AdosChoice";
+import type { BankChoice } from "./generated/BankChoice";
+import type { BankGroup } from "./generated/BankGroup";
+import type { CompletenessNote } from "./generated/CompletenessNote";
+import type { PrimaryAxis } from "./generated/PrimaryAxis";
 import type { AdosItem } from "./generated/AdosItem";
 import type { SimilarReport } from "./generated/SimilarReport";
 import type { FitMonth } from "./generated/FitMonth";
@@ -265,6 +269,12 @@ export const ipc = {
   adosItems: (caseId: string) => call("ados_items", { caseId }),
   /** Her ADOS choices into the communication section, as her own paragraphs (D-222). */
   addAdosParagraphs: (caseId: string, choices: AdosChoice[]) => call("add_ados_paragraphs", { caseId, choices }),
+  /** Her bank of wording for the case (D-227), worded for its child and its scores. */
+  phraseBank: (caseId: string) => call("phrase_bank", { caseId }),
+  /** Her picks from the bank into a section, as her own paragraphs; how many were added. */
+  addBankParagraphs: (caseId: string, sectionKey: string, choices: BankChoice[]) => call("add_bank_paragraphs", { caseId, sectionKey, choices }),
+  /** What she decided is primary (D-229), or null for none. */
+  setPrimaryAxis: (caseId: string, axis: PrimaryAxis | null) => run("set_primary_axis", { caseId, axis }),
   /** Into the recycle bin (D-023); restorable for 30 days. */
   deleteCase: (caseId: string) => run("delete_case", { caseId }),
   listTrash: () => call("list_trash"),
@@ -568,6 +578,10 @@ export type {
   DsmOutcome,
   AdosChoice,
   AdosItem,
+  BankChoice,
+  BankGroup,
+  CompletenessNote,
+  PrimaryAxis,
   SimilarReport,
   StyleAnalysisResult,
   StyleImportPreview,
