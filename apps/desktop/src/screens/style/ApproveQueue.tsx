@@ -6,7 +6,7 @@ import { CancelQuestion, useCancelAsk } from "../../components/CancelAsk";
 import { ErrorLine } from "../../components/ui";
 import { ipc, type StyleItem, type StyleOverview, type StyleSuggestion } from "../../ipc/client";
 import { InferenceChain } from "./InferenceChain";
-import { KIND_TAG, RECOMMENDED, SUGGESTION_TAG } from "./labels";
+import { KIND_TAG, SUGGESTION_TAG } from "./labels";
 import { ProfileEditor } from "./ProfileEditor";
 import type { Waiting } from "./waiting";
 
@@ -27,6 +27,7 @@ function itemWhy(item: StyleItem, reports: number, o: StyleOverview): string {
 function suggestionWhy(s: StyleSuggestion, o: StyleOverview): string {
   const title = s.section ? o.sections.find((x) => x.key === s.section)?.title : undefined;
   const where = title ? `, בסעיף ${title}` : "";
+  if (s.kind === "habit") return `כך ערכת ${s.count} מתוך ${s.of} פסקאות שנכתבו בשבילך. אם תאשרי, זה יהפוך לכלל כתיבה בכל טיוטה.`;
   if (s.kind === "replace" || s.kind === "avoid") return `שינית את זה ${s.count === 1 ? "פעם אחת" : `${s.count} פעמים`}${where}.`;
   const of = o.sources.length >= s.count ? ` מתוך ${o.sources.length} ` : " מ";
   return `מופיע ב-${s.count}${of}הדוחות שלך${where}.`;
@@ -46,13 +47,11 @@ function SuggestionText({ s }: { s: StyleSuggestion }) {
 
 /** One thing at a time, in the report's font, with "to use it", "to edit" and "not needed".
  * What she decides goes at once; the next thing comes up by itself. */
-export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
+export function ApproveQueue({ o, asks, onReviewed, running }: {
   o: StyleOverview;
   asks: Waiting[];
   onReviewed: (id: string) => void;
   running: boolean;
-  /** A report waits to be read: the analysis starts from the journey's "ניתוח" stage (D-100). */
-  buildDue: boolean;
 }) {
   const { fail, notify } = useApp();
   const ai = useAi();
@@ -122,29 +121,8 @@ export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
     }
   }
 
-  if (!current) {
-    return (
-      <section className="card style-queue style-queue-empty" aria-labelledby="style-queue-title">
-        {buildDue ? (
-          <>
-            <h2 id="style-queue-title">ללמוד מהדוחות</h2>
-            <p className="style-queue-lead">
-              {o.sources.length < RECOMMENDED ? `מומלץ ${RECOMMENDED} דוחות לפחות. ` : ""}
-              הניתוח מתחיל בשלב «ניתוח» למעלה. אחריו כל דבר שהתוכנה למדה יחכה כאן לאישור שלך.
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 id="style-queue-title">הכול מאושר</h2>
-            <p className="style-queue-lead">
-              {o.active ? `הפרופיל בשימוש, גרסה ${o.active.version}.` : "אין כרגע מה לאשר."}
-              {" "}דבר חדש שהתוכנה תלמד מהתיקונים שלך יחכה כאן.
-            </p>
-          </>
-        )}
-      </section>
-    );
-  }
+  // Nothing waits: the page stays quiet (D-234). The summary card says what to do next.
+  if (!current) return null;
 
   const total = done + asks.length;
   const isEditing = editing === current.key;
@@ -213,7 +191,7 @@ export function ApproveQueue({ o, asks, onReviewed, running, buildDue }: {
   return (
     <section className="card style-queue" aria-labelledby="style-queue-title">
       <div className="style-queue-head">
-        <h2 id="style-queue-title">לאשר אחד-אחד</h2>
+        <h2 id="style-queue-title">מחכה לאישור שלך</h2>
         <span className="muted">{done + 1} מתוך {total}</span>
       </div>
       <div className="style-progress" role="progressbar" aria-label="כמה כבר אישרת" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>

@@ -108,6 +108,24 @@ pub(crate) async fn save_style_draft(
     with_core(&state, move |c| c.save_style_draft(profile)).await
 }
 
+/// Her change to the profile in use, in use at once (D-234).
+#[tauri::command]
+pub(crate) async fn apply_style_profile(
+    state: tauri::State<'_, AppState>,
+    profile: dv_core::StyleProfile,
+) -> Res<StyleProfileView> {
+    with_core(&state, move |c| c.apply_style_profile(profile)).await
+}
+
+/// What a drafting request is told about her style for one section (D-234). Local only.
+#[tauri::command]
+pub(crate) async fn style_section_preview(
+    state: tauri::State<'_, AppState>,
+    section_key: String,
+) -> Res<dv_core::StyleSectionPreview> {
+    with_core(&state, move |c| c.style_section_preview(&section_key)).await
+}
+
 #[tauri::command]
 pub(crate) async fn approve_style_draft(
     state: tauri::State<'_, AppState>,

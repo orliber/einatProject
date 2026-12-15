@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { AppContext, type AppApi } from "../App";
 import { StyleImportDialog } from "../components/StyleImportDialog";
-import type { StyleOverview, StyleProfileView } from "../ipc/client";
+import type { StyleOverview, StyleProfileView, StyleSectionState } from "../ipc/client";
 import { a11yViolations } from "../test/a11y";
 import { prepared, status } from "../test/fixtures";
 import { chainLinks, sinceLabel, StyleScreen } from "./StyleScreen";
@@ -23,6 +23,20 @@ function wrap(node: ReactNode) {
       <AppContext.Provider value={api()}>{node}</AppContext.Provider>
     </QueryClientProvider>,
   );
+}
+
+/** The board as the core would give it for these two sections: counts from the fixture itself. */
+function board(over: Partial<StyleOverview>): StyleSectionState[] {
+  const items = over.active?.profile.items.filter((i) => i.enabled) ?? [];
+  const reports = over.sources?.length ?? 0;
+  return [["general", "כל הדוח"], ["cognitive", "פרופיל קוגניטיבי"], ["summary", "סיכום"]].map(([key = "", title = ""]) => {
+    const scope = key === "general" ? null : key;
+    return {
+      key, title, reports, items: items.filter((i) => i.section === scope).length,
+      waiting: (over.suggestions ?? []).filter((s) => s.section === scope).length,
+      level: reports >= 3 ? 2 : reports > 0 ? 1 : 0, fit: null, fit_count: 0, rhythm: [], openings: [], closings: [], order: [],
+    };
+  });
 }
 
 const overview = (over: Partial<StyleOverview> = {}): StyleOverview => ({
@@ -43,10 +57,11 @@ const overview = (over: Partial<StyleOverview> = {}): StyleOverview => ({
   scored_measures: 0,
   skeletons: [],
   omissions: [],
+  board: board(over),
   ...over,
 });
 
-const source = { id: "s1", title: "דוח א", format: "docx", added_at: 1_790_000_000, words: 900, headings: ["סיכום"], analyzed: false, analysis_demo: false, analysis_items: 0, analysis_inferences: 0 };
+const source = { id: "s1", title: "דוח א", format: "docx", added_at: 1_790_000_000, words: 900, headings: ["סיכום"], analyzed: false, analysis_demo: false, analysis_items: 0, analysis_inferences: 0, finished: false };
 
 const draft: StyleProfileView = {
   id: "p1", version: 1, status: "draft", created_at: 1_790_000_000, dropped: 1, demo: false,
@@ -75,7 +90,7 @@ const active: StyleProfileView = {
   },
 };
 
-const queue = () => screen.getByRole("region", { name: "לאשר אחד-אחד" });
+const queue = () => screen.getByRole("region", { name: "מחכה לאישור שלך" });
 const quote = () => queue().querySelector("blockquote")?.textContent ?? queue().querySelector("textarea")?.value;
 
 describe("StyleScreen (round 46)", () => {
@@ -121,12 +136,12 @@ describe("StyleScreen (round 46)", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    const journey = await screen.findByRole("list", { name: "המסלול" });
-    expect(journey).toHaveTextContent("הדוחות שלידוח אחד");
-    expect(journey).toHaveTextContent("ניתוחנותח");
-    expect(journey).toHaveTextContent("אישור2 מחכים לך");
-    expect(within(journey).getByRole("button", { current: "step" })).toHaveTextContent("אישור");
-    expect(journey).toHaveTextContent("בשימוש0 דברים");
+    const summary = await screen.findByRole("region", { name: "איפה הדברים עומדים" });
+    expect(summary).toHaveTextContent("הדוחות שלך1");
+    expect(summary).toHaveTextContent("בשימוש בכל טיוטה0");
+    // The one thing worth doing now: what waits for her, with a button that takes her there.
+    expect(within(summary).getByRole("status")).toHaveTextContent("2 דברים שהתוכנה למדה מחכים לאישור שלך.");
+    expect(within(summary).getByRole("button", { name: "לעבור עליהם" })).toBeEnabled();
     expect(queue()).toHaveTextContent("1 מתוך 2");
     expect(queue()).toHaveTextContent("כלל כתיבה");
     expect(quote()).toBe("גוף נסתר וזמן הווה");
@@ -155,7 +170,7 @@ describe("StyleScreen (round 46)", () => {
     localStorage.removeItem("dv.style.reviewed");
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(queue()).toHaveTextContent("1 מתוך 2");
     await user.click(within(queue()).getByRole("button", { name: "להשתמש בכל 2 שנשארו" }));
     await vi.waitFor(() => expect(calls.filter((c) => c !== "check_update")).toEqual(["approve_style_draft"]));
@@ -164,7 +179,7 @@ describe("StyleScreen (round 46)", () => {
   it("asks only about what the profile in use does not hold yet", async () => {
     mockIPC((cmd) => (cmd === "style_overview" ? overview({ sources: [{ ...source, analyzed: true }], draft, active }) : null));
     wrap(<StyleScreen />);
-    await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(queue()).toHaveTextContent("1 מתוך 1");
     expect(quote()).toBe("הציג תפקוד {רמה}");
   });
@@ -202,7 +217,7 @@ describe("StyleScreen (round 46)", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(queue()).toHaveTextContent("איך את מפרשת ציון");
     expect(queue()).toHaveTextContent("WPPSI-IV · קידוד חיות, ממוצע נמוך. כך כתבת ב-3 דוחות.");
     await user.click(within(queue()).getByRole("button", { name: "לערוך" }));
@@ -226,8 +241,11 @@ describe("StyleScreen (round 46)", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await user.click(await screen.findByRole("button", { name: /איך את מפרשת ציונים/ }));
-    const row = screen.getByRole("region", { name: "איך את מפרשת ציונים" });
+    const sections = await screen.findByRole("navigation", { name: "הדוח שלך, סעיף אחר סעיף" });
+    const scores = within(sections).getByRole("button", { name: /פירוש ציונים/ });
+    expect(scores).toHaveTextContent("אחד מחכה לך");
+    await user.click(scores);
+    const row = screen.getByRole("region", { name: "פירוש ציונים" });
     expect(within(row).getByRole("group", { name: "WPPSI-IV · קידוד חיות" })).toHaveTextContent("מחכה לאישור");
     expect(within(row).getByText(/4 תת-מבחנים עם תוצאות/)).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: "לקרוא שוב את הדוחות" }));
@@ -236,37 +254,128 @@ describe("StyleScreen (round 46)", () => {
     await vi.waitFor(() => expect(calls).toContain("send_interpretations"));
   });
 
-  it("what the program knows opens in place, one row at a time, and edits keep the rest of the profile", async () => {
+  it("her report section by section: a section shows only what is known about it, and a switch saves at once", async () => {
     const calls: [string, unknown][] = [];
     mockIPC((cmd, args) => {
       if (cmd === "style_overview") return overview({ sources: [{ ...source, analyzed: true }], active });
       calls.push([cmd, args]);
-      if (cmd === "save_style_draft") return { ...active, status: "draft" };
-      if (cmd === "approve_style_draft") return active;
+      if (cmd === "apply_style_profile") return active;
       return null;
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    expect(await screen.findByRole("heading", { name: "הכול מאושר" })).toBeInTheDocument();
-    expect(screen.getByText(/הפרופיל בשימוש, גרסה 1/)).toBeInTheDocument();
-    const phrases = screen.getByRole("button", { name: /משפטים שחוזרים אצלך/ });
-    expect(phrases).toHaveTextContent("1");
-    await user.click(phrases);
-    const row = screen.getByRole("region", { name: "משפטים שחוזרים אצלך" });
-    expect(within(row).getByText("לסיכום, {שם} מציג {תחום}")).toBeInTheDocument();
-    expect(within(row).queryByText("גוף נסתר וזמן הווה")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /איך את כותבת/ }));
-    expect(screen.queryByRole("region", { name: "משפטים שחוזרים אצלך" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /משפטים שחוזרים אצלך/ }));
-    await user.click(within(screen.getByRole("region", { name: "משפטים שחוזרים אצלך" })).getByRole("checkbox", { name: "להשתמש בפריט" }));
-    await user.click(screen.getByRole("button", { name: "אישור הפרופיל" }));
-    await vi.waitFor(() => expect(calls.map(([c]) => c)).toEqual(["save_style_draft", "approve_style_draft"]));
+    const sections = await screen.findByRole("navigation", { name: "הדוח שלך, סעיף אחר סעיף" });
+    // Nothing waits: no queue at all, and the summary says so in one calm line.
+    expect(screen.queryByRole("region", { name: "מחכה לאישור שלך" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "איפה הדברים עומדים" })).toHaveTextContent("הכול מעודכן");
+    // It opens on what holds for the whole report.
+    expect(within(sections).getByRole("button", { current: true })).toHaveTextContent("כל הדוח");
+    const general = screen.getByRole("region", { name: "מה נכון לכל הדוח" });
+    expect(within(general).getByText("גוף נסתר וזמן הווה")).toBeInTheDocument();
+    expect(within(general).queryByText("לסיכום, {שם} מציג {תחום}")).not.toBeInTheDocument();
+    await user.click(within(sections).getByRole("button", { name: /סיכום/ }));
+    const summary = screen.getByRole("region", { name: "סיכום" });
+    expect(within(summary).getByText("לסיכום, {שם} מציג {תחום}")).toBeInTheDocument();
+    expect(within(summary).queryByText("גוף נסתר וזמן הווה")).not.toBeInTheDocument();
+    // The switch is named by its item, and saves at once: no draft, no second approval.
+    const use = within(summary).getByRole("switch", { name: "בשימוש" });
+    expect(use).toHaveAccessibleDescription("לסיכום, {שם} מציג {תחום}");
+    await user.click(use);
+    await vi.waitFor(() => expect(calls.map(([c]) => c)).toEqual(["apply_style_profile"]));
     const profile = (calls[0]?.[1] as { profile: StyleProfileView["profile"] }).profile;
     expect(profile.items.find((i) => i.id === "a")?.enabled).toBe(true);
     expect(profile.items.find((i) => i.id === "c")?.enabled).toBe(false);
   });
 
-  it("the profile is used in drafting from one switch that saves at once", async () => {
+  it("an item is reworded, removed with a way back, and one of her own is added, each in use at once", async () => {
+    const sent: StyleProfileView["profile"][] = [];
+    const app = api();
+    mockIPC((cmd, args) => {
+      if (cmd === "style_overview") return overview({ sources: [{ ...source, analyzed: true }], active });
+      if (cmd === "apply_style_profile") { sent.push((args as { profile: StyleProfileView["profile"] }).profile); return active; }
+      return null;
+    });
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><AppContext.Provider value={app}><StyleScreen /></AppContext.Provider></QueryClientProvider>);
+    const general = await screen.findByRole("region", { name: "מה נכון לכל הדוח" });
+    await user.click(within(general).getByRole("button", { name: "עריכת הנוסח" }));
+    const box = within(general).getByRole("textbox", { name: "הנוסח" });
+    await user.type(box, " תמיד");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.items.find((i) => i.id === "a")?.text).toBe("גוף נסתר וזמן הווה תמיד");
+    // Escape leaves the wording as it was and sends nothing.
+    await user.click(await within(general).findByRole("button", { name: "עריכת הנוסח" }));
+    await user.type(within(general).getByRole("textbox", { name: "הנוסח" }), " אחר");
+    await user.keyboard("{Escape}");
+    expect(within(general).queryByRole("textbox", { name: "הנוסח" })).not.toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    await user.click(within(general).getByRole("button", { name: "הסרה" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.items.map((i) => i.id)).toEqual(["c"]);
+    // The notice offers the way back, which puts the whole profile back as it was.
+    expect(app.notify).toHaveBeenLastCalledWith("הוסר. לא יחזור גם בבנייה הבאה.", expect.objectContaining({ label: "ביטול" }));
+    await user.click(within(general).getByRole("button", { name: /כלל משלך/ }));
+    await user.type(within(general).getByRole("textbox", { name: "כלל משלך" }), "פסקת הסיכום פותחת בחוזקות");
+    await user.click(within(general).getByRole("button", { name: "הוספה" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2]?.items.at(-1)).toMatchObject({ id: "", section: null, kind: "rule", text: "פסקת הסיכום פותחת בחוזקות", origin: "manual" });
+  });
+
+  it("while a built draft waits for her, the profile in use is shown and not changed", async () => {
+    mockIPC((cmd) => (cmd === "style_overview" ? overview({ sources: [{ ...source, analyzed: true }], active, draft }) : null));
+    wrap(<StyleScreen />);
+    const general = await screen.findByRole("region", { name: "מה נכון לכל הדוח" });
+    expect(within(general).getByRole("note")).toHaveTextContent("טיוטת פרופיל מחכה לאישור שלך");
+    expect(within(general).getByRole("switch", { name: "בשימוש" })).toBeDisabled();
+    expect(within(general).queryByRole("button", { name: "עריכת הנוסח" })).not.toBeInTheDocument();
+  });
+
+  it("shows what the program found in a section, and word for word what the AI is told about it", async () => {
+    const calls: [string, unknown][] = [];
+    const o = overview({ sources: [{ ...source, analyzed: true }], active });
+    const row = o.board.find((b) => b.key === "summary");
+    if (row) Object.assign(row, { reports: 4, level: 2, fit: 78, fit_count: 9, order: ["חוזקות", "קשיים"], openings: ["לסיכום, נראה כי"], rhythm: ["בדרך כלל 3 משפטים בפסקה."] });
+    mockIPC((cmd, args) => {
+      if (cmd === "style_overview") return o;
+      calls.push([cmd, args]);
+      if (cmd === "style_section_preview") return { default_style: false, lines: ["פרופיל הסגנון של הפסיכולוגית.", "תבניות משפט:", "- לסיכום, {שם} מציג {תחום}"] };
+      return null;
+    });
+    const user = userEvent.setup();
+    const view = wrap(<StyleScreen section="summary" />);
+    // A link from a case's section opens the page on that section.
+    const summary = await screen.findByRole("region", { name: "סיכום" });
+    expect(summary).toHaveTextContent("מוכר היטב");
+    expect(summary).toHaveTextContent("הסעיף מופיע ב-4 דוחות שלך.");
+    expect(summary).toHaveTextContent("קרובות לכתיבה שלך ב-78 מתוך 100");
+    const facts = within(summary).getByRole("group", { name: "מה התוכנה מצאה בדוחות שלך" });
+    expect(facts).toHaveTextContent("סדר הנושאיםחוזקות ← קשיים");
+    expect(facts).toHaveTextContent("את פותחת ב«לסיכום, נראה כי…»");
+    expect(facts).toHaveTextContent("בדרך כלל 3 משפטים בפסקה.");
+    expect(calls).toEqual([]);
+    await user.click(within(summary).getByRole("button", { name: /מקבל על הסגנון שלך בסעיף הזה/ }));
+    const told = await within(summary).findByRole("region", { name: /מקבל על הסגנון שלך/ });
+    expect(await within(told).findByText("לסיכום, {שם} מציג {תחום}")).toBeInTheDocument();
+    expect(calls).toEqual([["style_section_preview", { sectionKey: "summary" }]]);
+    expect(await a11yViolations(view.container)).toEqual([]);
+  });
+
+  it("the sections are walked with the arrow keys", async () => {
+    mockIPC((cmd) => (cmd === "style_overview" ? overview({ sources: [{ ...source, analyzed: true }], active }) : null));
+    const user = userEvent.setup();
+    wrap(<StyleScreen />);
+    const sections = await screen.findByRole("navigation", { name: "הדוח שלך, סעיף אחר סעיף" });
+    within(sections).getByRole("button", { name: /כל הדוח/ }).focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(within(sections).getByRole("button", { current: true })).toHaveTextContent("פרופיל קוגניטיבי");
+    expect(screen.getByRole("region", { name: "פרופיל קוגניטיבי" })).toBeInTheDocument();
+    await user.keyboard("{End}");
+    expect(within(sections).getByRole("button", { current: true })).toHaveTextContent("סיכום");
+  });
+
+  it("writing in her style is one switch that saves at once", async () => {
     const calls: unknown[] = [];
     mockIPC((cmd, args) => {
       if (cmd === "style_overview") return overview({ sources: [{ ...source, analyzed: true }], active });
@@ -275,8 +384,32 @@ describe("StyleScreen (round 46)", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await user.click(await screen.findByRole("switch", { name: "להשתמש במה שאישרת בכל ניסוח" }));
+    await user.click(await screen.findByRole("switch", { name: "לכתוב בסגנון שלי" }));
     await vi.waitFor(() => expect(calls).toContainEqual(["set_style_enabled", { on: false }]));
+  });
+
+  it("a report she finished in the program is listed as learned on her computer, and read by the AI only when she asks", async () => {
+    const calls: string[] = [];
+    const finished = { ...source, id: "final-1", title: "דוח שסיימת בתוכנה (12.2026)", format: "app", finished: true };
+    mockIPC((cmd) => {
+      calls.push(cmd);
+      if (cmd === "style_overview") return overview({ sources: [{ ...source, analyzed: true }, finished], active });
+      if (cmd === "prepare_style_analysis") return prepared({ approval_id: "x" });
+      return null;
+    });
+    const user = userEvent.setup();
+    wrap(<StyleScreen />);
+    const summary = await screen.findByRole("region", { name: "איפה הדברים עומדים" });
+    expect(summary).toHaveTextContent("1 שהעלית, ואחד שסיימת בתוכנה");
+    // Not "a report not read yet": it already teaches, and the AI reads it on her click only.
+    expect(within(summary).getByRole("status")).toHaveTextContent("דוח אחד שסיימת בתוכנה כבר מלמדים במחשב שלך");
+    const reports = screen.getByRole("region", { name: "הדוחות שלי" });
+    expect(reports).not.toHaveTextContent("עוד לא נותח");
+    await user.click(within(reports).getByRole("button", { name: "לראות את הרשימה" }));
+    expect(within(reports).getByText("נלמד במחשב שלך")).toBeInTheDocument();
+    expect(calls).not.toContain("prepare_style_analysis");
+    await user.click(within(summary).getByRole("button", { name: "לקרוא ולעדכן את הפרופיל" }));
+    await vi.waitFor(() => expect(calls).toContain("prepare_style_analysis"));
   });
 
   it("her reports are one line, with the list behind a button", async () => {
@@ -321,10 +454,10 @@ describe("what the program measured", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await user.click(await screen.findByRole("button", { name: /איך את כותבת/ }));
-    expect(screen.getByText("בממוצע 13 מילים במשפט")).toBeInTheDocument();
+    expect(await screen.findByText("בממוצע 13 מילים במשפט")).toBeInTheDocument();
+    // The closeness figure leads the page, with where it came from.
+    expect(screen.getByRole("region", { name: "איפה הדברים עומדים" })).toHaveTextContent("קרבה לכתיבה שלך81 מתוך 100עלה מ-72");
     expect(screen.getByText(/40 פסקאות מהדוחות הישנים, 3 מהתיקונים שלך, דוח אחד שסיימת בתוכנה/)).toBeInTheDocument();
-    expect(screen.getByText("81 מתוך 100")).toBeInTheDocument();
     expect(screen.getByText(/לעומת 72/)).toBeInTheDocument();
     // ST12: by month, each bar named in words for a screen reader.
     expect(screen.getByLabelText("ספטמבר 2026: 70 (20 פסקאות)")).toBeInTheDocument();
@@ -351,8 +484,8 @@ describe("suggestions from her reports", () => {
         return overview({
           sources: [source],
           suggestions: [
-            { id: "shape:opening:summary:x", kind: "opening", from: "לסיכום, נראה כי", to: "", count: 4, confidence: 80, section: "summary" },
-            { id: "shape:closing:summary:y", kind: "closing", from: "מומלץ להמשיך", to: "", count: 3, confidence: 60, section: "summary" },
+            { id: "shape:opening:summary:x", kind: "opening", from: "לסיכום, נראה כי", to: "", count: 4, confidence: 80, section: "summary", of: 0 },
+            { id: "shape:closing:summary:y", kind: "closing", from: "מומלץ להמשיך", to: "", count: 3, confidence: 60, section: "summary", of: 0 },
           ],
         });
       }
@@ -361,21 +494,21 @@ describe("suggestions from her reports", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(queue()).toHaveTextContent("איך את פותחת סעיף");
     expect(quote()).toBe("לסיכום, נראה כי…");
     expect(queue()).toHaveTextContent("מופיע ב-4 מהדוחות שלך, בסעיף סיכום.");
     expect(within(queue()).queryByRole("button", { name: "לערוך" })).not.toBeInTheDocument();
     await user.click(within(queue()).getByRole("button", { name: "להשתמש בזה" }));
     await vi.waitFor(() => expect(calls).toContainEqual(["accept_style_suggestion", { id: "shape:opening:summary:x" }]));
-    // The report not read yet waits in the journey's analysis stage, not over the queue (D-100).
-    expect(screen.getByRole("list", { name: "המסלול" })).toHaveTextContent("ניתוח הדוח ובניית הפרופיל");
+    // What waits for her comes first; the section it belongs to is marked in the list.
+    expect(within(screen.getByRole("navigation", { name: "הדוח שלך, סעיף אחר סעיף" })).getByRole("button", { name: /סיכום/ })).toHaveTextContent("2 מחכים לך");
     expect(queue()).not.toHaveTextContent("ניתוח הדוח ובניית הפרופיל");
   });
 });
 
 describe("what was learned from her reports (round 34)", () => {
-  it("asks about her fixed wording, and shows the order of her sections and what she leaves out", async () => {
+  it("asks about her fixed wording, and shows what she leaves out", async () => {
     const calls: unknown[] = [];
     mockIPC((cmd, args) => {
       if (cmd === "style_overview") {
@@ -383,9 +516,8 @@ describe("what was learned from her reports (round 34)", () => {
           sources: [source],
           learned: { ...overview().learned, from_reports: 30 },
           suggestions: [
-            { id: "formula:x", kind: "formula", from: "מנת המשכל הכללית נמצאה {תוצאה}.", to: "", count: 3, confidence: 100, section: "cognitive" },
+            { id: "formula:x", kind: "formula", from: "מנת המשכל הכללית נמצאה {תוצאה}.", to: "", count: 3, confidence: 100, section: "cognitive", of: 0 },
           ],
-          skeletons: [{ section: "parents_view", title: "תפקוד כיום בבית", band: "גיל שלוש עד שש", reports: 4, topics: ["משחק", "רגשי"] }],
           omissions: ["את לא כותבת אחוזונים ליד התוצאות של תתי-המבחנים, ולכן הם לא נכתבים בדף התוצאות שנשלח."],
         });
       }
@@ -394,13 +526,9 @@ describe("what was learned from her reports (round 34)", () => {
     });
     const user = userEvent.setup();
     wrap(<StyleScreen />);
-    await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(queue()).toHaveTextContent("משפט שחוזר אצלך");
     expect(queue()).toHaveTextContent("מופיע ב-3 מהדוחות שלך, בסעיף פרופיל קוגניטיבי.");
-    await user.click(screen.getByRole("button", { name: /סדר הנושאים בכל סעיף/ }));
-    expect(screen.getByText("תפקוד כיום בבית (גיל שלוש עד שש):")).toBeInTheDocument();
-    expect(screen.getByText(/משחק · רגשי/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /איך את כותבת/ }));
     expect(screen.getByText(/את לא כותבת אחוזונים/)).toBeInTheDocument();
     await user.click(within(queue()).getByRole("button", { name: "להשתמש בזה" }));
     await vi.waitFor(() => expect(calls).toContainEqual(["accept_style_suggestion", { id: "formula:x" }]));
@@ -467,8 +595,8 @@ describe("before the first report (D3 / D-112)", () => {
     // D-138: what is learned is used at once; the path does not promise otherwise.
     expect(steps[2]).not.toHaveTextContent("שום דבר לא נכנס לשימוש בלי האישור שלך");
     expect(steps[2]).toHaveTextContent("לערוך, לכבות או למחוק");
-    // The lead names a place that is on the page ("מה התוכנה יודעת עלייך").
-    expect(screen.getByText(/מעלים דוח, והשאר קורה לבד/)).toHaveTextContent('ב"מה התוכנה יודעת עלייך"');
+    // The lead says where the learning comes from, and promises nothing that is not on the page yet.
+    expect(screen.getByText(/התוכנה לומדת איך את כותבת/)).not.toHaveTextContent("בחרי סעיף");
     // Still one heading and one action: the path explains, the button starts.
     expect(screen.getAllByRole("heading")).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /הוספת דוח|להשתמש|לערוך|לא צריך/ })).toHaveLength(1);
@@ -505,10 +633,11 @@ describe("before the first report (D3 / D-112)", () => {
     expect(await a11yViolations(document.body)).toEqual([]);
   });
 
-  it("goes away once a report is in: the journey takes its place", async () => {
+  it("goes away once a report is in: where things stand takes its place", async () => {
     mockIPC((cmd) => (cmd === "style_overview" ? overview({ sources: [source] }) : null));
     wrap(<StyleScreen />);
-    expect(await screen.findByRole("list", { name: "המסלול" })).toBeInTheDocument();
+    const summary = await screen.findByRole("region", { name: "איפה הדברים עומדים" });
+    expect(within(summary).getByRole("button", { name: /ניתוח הדוח ובניית הפרופיל/ })).toBeEnabled();
     expect(screen.queryByRole("list", { name: "ארבעת השלבים" })).not.toBeInTheDocument();
     expect(screen.queryByText("דוגמה בדויה")).not.toBeInTheDocument();
   });

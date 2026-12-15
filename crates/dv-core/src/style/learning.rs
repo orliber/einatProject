@@ -87,7 +87,95 @@ impl Core {
         );
         self.vault_mut()?
             .set_secret(LOCAL_STYLE_KEY, &json(&local)?)?;
+        // D-232: the report also joins "הדוחות שלי". Best effort: the figures above are kept
+        // even when its text could not be neutralized to the end.
+        let titles: Vec<(String, String)> = structure
+            .sections()
+            .map(|s| (s.key.clone(), s.title.clone()))
+            .collect();
+        let _ = self.keep_final_source(case_id, &parts, &titles);
         Ok(())
+    }
+
+    /// The report she finished, kept among her reports (D-232): her own approved paragraphs,
+    /// section by section, neutralized exactly as an uploaded report is (roles for names, no
+    /// numbers), under an id that does not name the case. From then on its recurring
+    /// phrases, fixed sentences, openings, order of topics, diagnoses and recommendations are
+    /// found on her computer like those of the reports she uploaded. Nothing is sent: a
+    /// finished report is read by the AI only when she asks for an analysis in "הסגנון שלי".
+    ///
+    /// The paragraphs the AI wrote and she approved as they were are left out (C6): they
+    /// would teach the program the model's wording as hers. A report with too little of her
+    /// own writing is not kept, and an earlier copy of it is removed.
+    fn keep_final_source(
+        &mut self,
+        case_id: &str,
+        parts: &[(String, String)],
+        titles: &[(String, String)],
+    ) -> Result<(), CoreError> {
+        let id = final_source_id(self.vault_ref()?, case_id);
+        let mut by_section: Vec<(String, Vec<&str>)> = Vec::new();
+        for (section, text) in parts {
+            match by_section.iter_mut().find(|(k, _)| k == section) {
+                Some((_, list)) => list.push(text),
+                None => by_section.push((section.clone(), vec![text])),
+            }
+        }
+        let stored_parts = self.with_style_ctx(|ctx, _| {
+            let mut out = Vec::new();
+            for (section, texts) in &by_section {
+                let (scored, _) = tag_scores(&tags_to_roles(&texts.join("\n\n")));
+                let (text, _, _) = neutralize(&scored, ctx, None)?;
+                if text.trim().is_empty() {
+                    continue;
+                }
+                let heading = titles
+                    .iter()
+                    .find(|(k, _)| k == section)
+                    .map_or_else(|| section.clone(), |(_, t)| t.clone());
+                out.push(StoredPart {
+                    section: Some(section.clone()),
+                    heading,
+                    text,
+                });
+            }
+            Ok(out)
+        })?;
+        let total: u32 = stored_parts.iter().map(|p| words(&p.text)).sum();
+        if total < FINAL_MIN_WORDS {
+            if self.vault_ref()?.style_source(&id)?.is_some() {
+                self.delete_style_source(&id)?;
+            }
+            return Ok(());
+        }
+        let (y, m, _) = crate::dates::today();
+        // The analysis of an earlier copy described other text: it is read again when she asks.
+        let stored = StoredSource {
+            title: format!("{FINAL_TITLE} ({m}.{y})"),
+            format: "app".to_owned(),
+            parts: stored_parts,
+            analysis: None,
+            finished: true,
+        };
+        self.vault_mut()?.put_style_source(&id, &json(&stored)?)?;
+        // Reports of one child count once: the case is the child.
+        let mut children = past_children(self.vault_ref()?)?;
+        children.insert(id.clone(), final_key(self.vault_ref()?, case_id));
+        self.vault_mut()?
+            .set_secret(CHILDREN_KEY, &json(&children)?)?;
+        // The newest are kept; the oldest finished report gives way.
+        let finished: Vec<String> = self
+            .stored_sources()?
+            .into_iter()
+            .filter(|(_, _, s)| s.finished)
+            .map(|(id, _, _)| id)
+            .collect();
+        if finished.len() > MAX_FINISHED {
+            for old in finished.iter().take(finished.len() - MAX_FINISHED) {
+                self.delete_style_source(old)?;
+            }
+        }
+        self.remeasure_style()
     }
 
     /// A case erased for good no longer teaches the style model. Never blocks the erasure.
@@ -103,6 +191,16 @@ impl Core {
             if let (Ok(doc), Ok(v)) = (json(&local), self.vault_mut()) {
                 let _ = v.set_secret(LOCAL_STYLE_KEY, &doc);
             }
+        } // ...and its copy among her reports goes with it (D-232).
+        let id = self
+            .vault_ref()
+            .map(|v| final_source_id(v, case_id))
+            .unwrap_or_default();
+        if self
+            .vault_ref()
+            .is_ok_and(|v| v.style_source(&id).is_ok_and(|s| s.is_some()))
+        {
+            let _ = self.delete_style_source(&id);
         }
     }
 
@@ -113,6 +211,7 @@ impl Core {
         local.model.forget_learning();
         local.draft_fit.clear();
         local.fit_months.clear();
+        local.fit_sections.clear();
         let v = self.vault_mut()?;
         v.save_style_learning(&json(&Learning::default())?)?;
         v.set_secret(LOCAL_STYLE_KEY, &json(&local)?)?;
@@ -156,6 +255,20 @@ impl Core {
                 f.text.clone(),
                 StyleOrigin::Accepted,
                 f.reports,
+            )
+        } else if let Some(key) = id.strip_prefix(HABIT_ID) {
+            let habit = dv_style::Habit::from_key(key).ok_or_else(not_found)?;
+            learning
+                .habits
+                .find_mut(habit)
+                .ok_or_else(not_found)?
+                .accepted = true;
+            (
+                None,
+                StyleKind::Rule,
+                habit.rule().to_owned(),
+                StyleOrigin::Edits,
+                0,
             )
         } else if let Some(norm) = id.strip_prefix(PHRASE_ID) {
             let p = local
@@ -219,6 +332,14 @@ impl Core {
         let mut learning = self.learning()?;
         if id.starts_with(SHAPE_ID) || id.starts_with(FORMULA_ID) {
             learning.dismissed_phrases.push(id.to_owned());
+        } else if let Some(key) = id.strip_prefix(HABIT_ID) {
+            let not_found = || CoreError::NotFound("ההצעה".to_owned());
+            let habit = dv_style::Habit::from_key(key).ok_or_else(not_found)?;
+            learning
+                .habits
+                .find_mut(habit)
+                .ok_or_else(not_found)?
+                .dismissed = true;
         } else if let Some(norm) = id.strip_prefix(PHRASE_ID) {
             learning.dismissed_phrases.push(norm.to_owned());
         } else {
@@ -232,6 +353,15 @@ impl Core {
     }
 }
 
+/// The title of a report she finished in the program, among her reports (D-232).
+pub(super) const FINAL_TITLE: &str = "דוח שסיימת בתוכנה";
+/// Fewer words of her own than this, and a finished report is not kept among her reports.
+const FINAL_MIN_WORDS: u32 = 80;
+/// How many finished reports are kept (the newest); uploads have their own limit.
+const MAX_FINISHED: usize = 40;
+
+/// Suggestion ids of her habits of editing start with this (D-233).
+pub(super) const HABIT_ID: &str = "habit:";
 /// Suggestion ids of phrases from her reports start with this.
 pub(super) const PHRASE_ID: &str = "phrase:";
 /// ...and of the openings and closings of her sections with this (the whole id is kept when
@@ -302,6 +432,7 @@ pub(super) fn suggestions(
             count: s.count,
             confidence: s.confidence,
             section: s.section,
+            of: s.exposed,
         })
         .collect();
     let in_profile: Vec<String> = active
@@ -321,6 +452,7 @@ pub(super) fn suggestions(
                 count: p.reports,
                 confidence: p.share,
                 section: p.section.clone(),
+                of: 0,
             }),
     );
     out.extend(
@@ -341,6 +473,7 @@ pub(super) fn suggestions(
                 count: sh.reports,
                 confidence: sh.share,
                 section: Some(sh.section.clone()),
+                of: 0,
             }),
     );
     out.extend(
@@ -358,6 +491,24 @@ pub(super) fn suggestions(
                 count: f.reports,
                 confidence: f.share,
                 section: f.section.clone(),
+                of: 0,
+            }),
+    );
+    // D-233: what she does to the shape of a paragraph, each as the rule it would become.
+    out.extend(
+        learning
+            .habits
+            .suggestions()
+            .into_iter()
+            .map(|h| StyleSuggestion {
+                id: format!("{HABIT_ID}{}", h.habit.key()),
+                kind: StyleSuggestionKind::Habit,
+                from: h.habit.rule().to_owned(),
+                to: String::new(),
+                count: h.hits,
+                confidence: h.confidence,
+                section: None,
+                of: h.seen,
             }),
     );
     out

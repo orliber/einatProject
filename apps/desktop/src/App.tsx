@@ -53,7 +53,8 @@ export type Route =
   // `section`: the report opens on it (the cases card's "הסעיף הבא", D-204 §2).
   | { name: "case"; id: string; view: string; section?: string }
   | { name: "consult"; caseId?: string }
-  | { name: "style" }
+  // `section`: the page opens on that section of the report (D-234).
+  | { name: "style"; section?: string }
   | { name: "clinic"; tab?: ClinicTab; patientId?: string }
   | { name: "settings"; pane?: SettingsPane };
 
@@ -414,7 +415,7 @@ function Shell(props: {
       {route.name === "case" && <CaseScreen key={route.id} caseId={route.id} view={route.view} {...(route.section ? { section: route.section } : {})} />}
       <Suspense fallback={<PageLoading />}>
         {route.name === "consult" && <ConsultScreen caseId={route.caseId} />}
-        {route.name === "style" && <StyleScreen />}
+        {route.name === "style" && <StyleScreen section={route.section} />}
         {route.name === "clinic" && <ClinicScreen tab={route.tab} patientId={route.patientId} />}
         {route.name === "settings" && <SettingsScreen key={route.pane ?? ""} pane={route.pane} />}
       </Suspense>

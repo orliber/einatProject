@@ -9,6 +9,8 @@
 //! * [`edits`]: what she changes in the AI's drafts. Replacements and deletions are counted
 //!   against how often the phrase appeared and she left it, and become a suggestion only when
 //!   the lower bound of a confidence interval says she changes it most of the time.
+//! * [`habits`]: what she does to the shape of the AI's paragraphs (deletes the closing
+//!   sentence, cuts, splits long sentences), counted the same cautious way (D-233).
 //! * [`phrases`]: expressions that recur across her past reports, found without any AI.
 //! * [`retrieve`]: which of her profile items fit a request best (BM25), within a budget, and
 //!   the paragraph of her reports closest to a draft.
@@ -25,6 +27,7 @@
 
 pub mod edits;
 pub mod formulas;
+pub mod habits;
 pub mod lists;
 pub mod phrases;
 pub mod retrieve;
@@ -36,6 +39,7 @@ pub mod text;
 
 pub use edits::{EditMark, EditModel, EditSuggestion, Pattern};
 pub use formulas::{mine_formulas, Formula};
+pub use habits::{Habit, HabitSuggestion, Habits};
 pub use lists::{mine_list, ListItem};
 pub use phrases::{mine_phrases, PhraseCandidate, ReportParts};
 pub use shape::{mine_shapes, Place, Shape};

@@ -4,6 +4,7 @@ import type { SkeletonView } from "./SkeletonView";
 import type { StyleLearned } from "./StyleLearned";
 import type { StyleProfileView } from "./StyleProfileView";
 import type { StyleSectionLabel } from "./StyleSectionLabel";
+import type { StyleSectionState } from "./StyleSectionState";
 import type { StyleSourceView } from "./StyleSourceView";
 import type { StyleSuggestion } from "./StyleSuggestion";
 import type { StyleVersionView } from "./StyleVersionView";
@@ -28,4 +29,8 @@ skeletons: Array<SkeletonView>,
 /**
  * What she leaves out beside scores, so the scores material leaves it out too (K12).
  */
-omissions: Array<string>, };
+omissions: Array<string>, 
+/**
+ * The whole report first, then every section: how well each is known (D-234).
+ */
+board: Array<StyleSectionState>, };

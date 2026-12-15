@@ -1,6 +1,8 @@
-// "הסגנון שלי" (D-043, round 46 / D-089): the program learns how Einat writes from her past
-// reports. The page is three numbers, one queue that asks her about one thing at a time, what
-// the program already knows (five rows that open in place) and one line about her reports.
+// "הסגנון שלי" (D-043; rebuilt around her report's sections in D-234): the program learns how
+// Einat writes from her past reports and from the reports she finishes here. The page is one
+// card that says where things stand and what is worth doing now, what waits for her yes (only
+// when something does), her report section by section with everything known about each, and
+// one line about her reports.
 // Every request goes through the same review screen as everything else that leaves the computer.
 // The parts live in `./style/`; this file holds the page and the run (O5 / D-111).
 import { useEffect, useRef, useState } from "react";
@@ -15,11 +17,12 @@ import { ErrorLine, Skeleton, Spinner } from "../components/ui";
 import { ipc, type Prepared, type StyleImportPreview, type StyleSourceView } from "../ipc/client";
 import { ConfirmDialog } from "./library/LibraryDialogs";
 import "./StyleScreen.css";
+import { scrollGlide } from "../motionPref";
 import { notSentMessage } from "../sending";
 import { ApproveQueue } from "./style/ApproveQueue";
-import { Journey } from "./style/Journey";
-import { KnownList } from "./style/KnownList";
 import { Reports } from "./style/Reports";
+import { SectionBoard } from "./style/SectionBoard";
+import { Summary, type NextStep } from "./style/Summary";
 import { StyleStart } from "./style/StyleStart";
 import { Versions } from "./style/Versions";
 import { loadReviewed, storeReviewed, waitingFor } from "./style/waiting";
@@ -35,7 +38,7 @@ type Step = { kind: "analysis"; source: StyleSourceView } | { kind: "profile" } 
 const STEP_TITLE = (step: Step) =>
   step.kind === "analysis" ? `ניתוח סגנון · ${step.source.title}` : step.kind === "interpret" ? "איך פירשת תוצאות" : "בניית פרופיל הסגנון";
 
-export function StyleScreen() {
+export function StyleScreen({ section }: { section?: string | undefined } = {}) {
   const { status, fail, notify } = useApp();
   const qc = useQueryClient();
   const overview = useQuery({ queryKey: ["style"], queryFn: ipc.styleOverview });
@@ -148,9 +151,9 @@ export function StyleScreen() {
         const view = await ipc.sendStyleProfile(approval);
         markReviewed(null);
         // The profile is used as it came (D-138): any item can be turned off or removed later
-        // in "מה התוכנה יודעת עלייך", rather than approving one by one first.
+        // in its section, rather than approving one by one first.
         await ipc.approveStyleDraft();
-        notify(view.dropped > 0 ? `הפרופיל עודכן. ${view.dropped} פריטים נפסלו (העתקה או פרט מזהה).` : "הפרופיל עודכן. אפשר לראות ולכבות פריטים ב\"מה התוכנה יודעת עלייך\".");
+        notify(view.dropped > 0 ? `הפרופיל עודכן. ${view.dropped} פריטים נפסלו (העתקה או פרט מזהה).` : "הפרופיל עודכן. אפשר לראות, לערוך ולכבות כל פריט בסעיף שלו.");
       }
       recordDuration("draft", status.speed, Date.now() - started);
       setSending(null);
@@ -169,13 +172,16 @@ export function StyleScreen() {
     // One run at a time: a report added while another is read waits for the button.
     if (runningRef.current) return;
     const fresh = await qc.fetchQuery({ queryKey: ["style"], queryFn: ipc.styleOverview, staleTime: 0 });
-    const todo = fresh.sources.filter((x) => !x.analyzed || (x.analysis_demo && !fresh.demo_mode));
+    // The reports she finished in the program are read by the AI only when she asks (D-232).
+    const todo = fresh.sources.filter((x) => !x.finished && (!x.analyzed || (x.analysis_demo && !fresh.demo_mode)));
     await next([...todo.map((source): Step => ({ kind: "analysis", source })), { kind: "profile" }]);
   }
 
-  function startBuild(analyzeAll: boolean) {
+  /** `which`: the uploads not read yet, also the reports finished in the program, or all again. */
+  function startBuild(which: "new" | "finished" | "all") {
     if (!o) return;
-    const todo = o.sources.filter((s) => analyzeAll || !s.analyzed || (s.analysis_demo && !o.demo_mode));
+    const todo = o.sources.filter((s) =>
+      which === "all" || ((which === "finished" || !s.finished) && (!s.analyzed || (s.analysis_demo && !o.demo_mode))));
     void next([...todo.map((source): Step => ({ kind: "analysis", source })), { kind: "profile" }]);
   }
 
@@ -190,23 +196,46 @@ export function StyleScreen() {
     );
   }
 
-  const waiting = o.sources.filter((s) => !s.analyzed || (s.analysis_demo && !o.demo_mode)).length;
+  const waiting = o.sources.filter((s) => !s.finished && (!s.analyzed || (s.analysis_demo && !o.demo_mode))).length;
+  const finishedWaiting = o.sources.filter((s) => s.finished && !s.analyzed).length;
   const running = queue.length > 0 || sending !== null;
   const asks = waitingFor(o, reviewed);
   // A build is due when a report was not read yet, or nothing was built from the reports read.
-  const buildDue = o.sources.length > 0 && (waiting > 0 || (!o.draft && !o.active));
+  const uploaded = o.sources.filter((s) => !s.finished).length;
+  const buildDue = uploaded > 0 && (waiting > 0 || (!o.draft && !o.active));
   const analyzed = o.sources.filter((s) => s.analyzed).length;
   const buildLabel = analyzed === 0
-    ? `ניתוח ${o.sources.length === 1 ? "הדוח" : `${o.sources.length} הדוחות`} ובניית הפרופיל`
+    ? `ניתוח ${uploaded === 1 ? "הדוח" : `${uploaded} הדוחות`} ובניית הפרופיל`
     : waiting > 0 ? `ניתוח ${waiting === 1 ? "הדוח החדש" : `${waiting} הדוחות החדשים`} ועדכון הפרופיל` : "בניית הפרופיל";
   const canForget = o.learned.from_edits > 0 || o.learned.finished_reports > 0 || o.learned.fit_count > 0;
 
   const more: MenuItem[] = [
-    ...(o.sources.some((s) => s.analyzed) ? [{ label: "ניתוח מחדש של כל הדוחות", run: () => startBuild(true), disabled: running }] : []),
+    ...(o.sources.some((s) => s.analyzed) ? [{ label: "ניתוח מחדש של כל הדוחות", run: () => startBuild("all"), disabled: running }] : []),
     ...(o.versions.length > 0 ? [{ label: showVersions ? "להסתיר את הגרסאות" : "גרסאות קודמות של הפרופיל", run: () => setShowVersions((v) => !v) }] : []),
     ...(canForget ? [{ label: "לשכוח את מה שנלמד מהתיקונים ומהדוחות שסיימתי", run: () => setForgetting(true), danger: true }] : []),
     ...(o.versions.length > 0 || o.draft ? [{ label: "מחיקת הפרופיל ומה שנלמד", run: () => setResetting(true), danger: true }] : []),
   ];
+
+  // The one thing worth doing now, most pressing first.
+  const nextStep: NextStep | null = asks.length > 0
+    ? {
+      line: asks.length === 1 ? "דבר אחד שהתוכנה למדה מחכה לאישור שלך." : `${asks.length} דברים שהתוכנה למדה מחכים לאישור שלך.`,
+      action: "לעבור עליהם",
+      run: () => {
+        const queue = document.getElementById("style-queue");
+        queue?.scrollIntoView?.({ behavior: scrollGlide(), block: "start" });
+        queue?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+      },
+      disabled: false,
+    }
+    : buildDue
+      ? { line: waiting > 0 ? (waiting === 1 ? "דוח אחד עוד לא נקרא." : `${waiting} דוחות עוד לא נקראו.`) : "הדוחות נקראו, והפרופיל עוד לא נבנה.", action: buildLabel, run: () => startBuild("new"), disabled: running }
+      : finishedWaiting > 0
+        ? {
+          line: `${finishedWaiting === 1 ? "דוח אחד שסיימת" : `${finishedWaiting} דוחות שסיימת`} בתוכנה כבר מלמדים במחשב שלך. כדי שייכנסו גם לפרופיל, ה-AI צריך לקרוא אותם (אחרי הסתרה, כמו דוח שהעלית).`,
+          action: "לקרוא ולעדכן את הפרופיל", run: () => startBuild("finished"), disabled: running,
+        }
+        : null;
 
   return (
     <div className="page">
@@ -215,10 +244,8 @@ export function StyleScreen() {
         <header className="style-head">
           <h1>הסגנון שלי</h1>
           <p className="style-lead">
-            התוכנה לומדת מהדוחות שלך איך את כותבת, ומה את מסיקה מכל ממצא.
-            {/* Before the first report the four stages are drawn below (D-112); after it, the journey shows them. */}
-            {o.sources.length > 0 && " ארבעה שלבים: הדוח נכנס, נקרא, את מאשרת, וזה משמש בכל טיוטה."}
-            {" "}מעלים דוח, והשאר קורה לבד. כל פריט אפשר לכבות או למחוק ב"מה התוכנה יודעת עלייך".
+            התוכנה לומדת איך את כותבת מהדוחות שלך, מהתיקונים שלך לטיוטות ומכל דוח שאת מסיימת כאן, וכותבת כל טיוטה בהתאם.
+            {o.sources.length > 0 && " בחרי סעיף כדי לראות מה היא יודעת עליו, ולשנות במקום."}
           </p>
           {o.demo_mode && <p className="hint">מצב הדגמה: ניתוח לדוגמה בלבד.</p>}
         </header>
@@ -226,27 +253,34 @@ export function StyleScreen() {
         <input ref={fileInput} type="file" hidden accept=".docx,.doc,.odt,.rtf,.pdf,.txt"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f); }} />
 
-        {o.sources.length === 0 ? (
+        {o.sources.length === 0 && !o.active ? (
           <StyleStart adding={reading} onAdd={() => fileInput.current?.click()} />
         ) : (
-          <Journey o={o} waiting={asks.length} analyzed={analyzed} notRead={waiting} onAdd={() => fileInput.current?.click()} adding={reading || running}
-            build={buildDue ? { label: buildLabel, run: () => startBuild(false), disabled: running } : null} />
+          <Summary o={o} next={nextStep} onAdd={() => fileInput.current?.click()} adding={reading || running} />
         )}
 
-        {reading && <p className="muted"><Spinner /> קורא את הדוח ומסתיר פרטים מזהים…</p>}
+        {reading && <p className="muted" role="status"><Spinner /> קורא את הדוח ומסתיר פרטים מזהים…</p>}
         {sending && (
           <ProgressLine started={sending.started} estimate={estimateMs("draft", status.speed, status.demo_mode)} label={sending.label} approval={sending.approval} />
         )}
         {queue.length > 1 && !sending && !review && <p className="muted small">נשארו {queue.length} שלבים.</p>}
         <ErrorLine error={error} />
 
-        {o.sources.length > 0 && (
+        {(o.sources.length > 0 || o.active) && (
           <>
-            <div className="style-pair">
-              <ApproveQueue o={o} asks={asks} onReviewed={markReviewed} running={running} buildDue={buildDue} />
-              <KnownList o={o} running={running} onReadScores={() => void next([{ kind: "interpret" }])} />
-            </div>
-            <Reports o={o} adding={reading || running} onAdd={() => fileInput.current?.click()} onDelete={setDeleting} more={more} />
+            <div id="style-queue"><ApproveQueue o={o} asks={asks} onReviewed={markReviewed} running={running} /></div>
+            <SectionBoard o={o} running={running} onReadScores={() => void next([{ kind: "interpret" }])} start={section} />
+            {o.sources.length > 0
+              ? <Reports o={o} adding={reading || running} onAdd={() => fileInput.current?.click()} onDelete={setDeleting} more={more} />
+              : (
+                <section className="card style-reports" aria-labelledby="style-sources">
+                  <div className="style-reports-row">
+                    <h2 id="style-sources">הדוחות שלי</h2>
+                    <span className="muted grow">עוד אין דוחות. דוח ישן שלך מלמד את התוכנה הרבה יותר מכללים בלבד.</span>
+                    <button type="button" className="btn" disabled={reading || running} onClick={() => fileInput.current?.click()}>הוספת דוח</button>
+                  </div>
+                </section>
+              )}
             {showVersions && o.versions.length > 0 && <Versions o={o} />}
           </>
         )}

@@ -753,6 +753,8 @@ fn main() {
             update_interpretation,
             delete_interpretation,
             save_style_draft,
+            apply_style_profile,
+            style_section_preview,
             approve_style_draft,
             discard_style_draft,
             restore_style_version,

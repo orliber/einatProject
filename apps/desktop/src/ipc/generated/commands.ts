@@ -76,6 +76,7 @@ import type { StyleImportPreview } from "./StyleImportPreview";
 import type { StyleOverview } from "./StyleOverview";
 import type { StyleProfile } from "./StyleProfile";
 import type { StyleProfileView } from "./StyleProfileView";
+import type { StyleSectionPreview } from "./StyleSectionPreview";
 import type { StyleSourceText } from "./StyleSourceText";
 import type { StyleSourceView } from "./StyleSourceView";
 import type { SuspectDecision } from "./SuspectDecision";
@@ -98,6 +99,7 @@ export type Commands = {
   add_own_paragraph: { args: { caseId: string; sectionKey: string; text: string; first: boolean | null; after: string | null }; returns: null };
   ados_items: { args: { caseId: string }; returns: Array<AdosItem> };
   app_status: { args: undefined; returns: AppStatus };
+  apply_style_profile: { args: { profile: StyleProfile }; returns: StyleProfileView };
   approve_clean_paragraphs: { args: { caseId: string; draftIds: Array<string> }; returns: number };
   approve_paragraph: { args: { caseId: string; draftId: string }; returns: null };
   approve_paragraphs: { args: { caseId: string; draftIds: Array<string> }; returns: number };
@@ -276,6 +278,7 @@ export type Commands = {
   settle_foreign_tags: { args: { caseId: string }; returns: number };
   similar_paragraph: { args: { caseId: string; draftId: string }; returns: SimilarParagraph | null };
   style_overview: { args: undefined; returns: StyleOverview };
+  style_section_preview: { args: { sectionKey: string }; returns: StyleSectionPreview };
   style_source_text: { args: { id: string }; returns: StyleSourceText };
   system_check: { args: { check: SystemCheck }; returns: SystemCheckResult };
   take_unsaved: { args: undefined; returns: Array<UnsavedEdit> };

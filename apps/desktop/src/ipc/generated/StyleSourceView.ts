@@ -12,4 +12,8 @@ analysis_demo: boolean, analysis_items: number,
 /**
  * Of them, chains from a finding to a conclusion (D-100).
  */
-analysis_inferences: number, };
+analysis_inferences: number, 
+/**
+ * A report she finished in the program, kept by itself when she exported it (D-232).
+ */
+finished: boolean, };
