@@ -2085,6 +2085,61 @@ fn her_reports_are_measured_again_when_the_measuring_changed() {
     assert!(again.model.paragraphs() > 0.0, "measured again");
 }
 
+/// D-231: a paragraph she pasted from another child's report is pointed out, whoever wrote
+/// it; her own words are not, and neither is a paragraph put together from the bank.
+#[test]
+fn a_paragraph_pasted_from_another_childs_report_gets_a_note() {
+    let (_dir, mut core) = vault(None);
+    let id = case(&mut core);
+    upload(&mut core);
+    // Pasted from the old report, with the name changed by hand, as she does.
+    core.add_own_paragraph(
+        &id,
+        "appearance",
+        "אלון הגיע למפגש עם אמו מירב, נפרד ממנה בקלות ושיתף פעולה לאורך כל המפגש. אלון, אחיו, המתין בחוץ. בשיח עימי ניכר כי הוא מגיב היטב לתיווך של המבוגר.",
+    )
+    .unwrap();
+    // Her own words, as long.
+    core.add_own_paragraph(
+        &id,
+        "emotional",
+        "במשחק החופשי בנה אלון מגדל גבוה מקוביות עץ, הזמין אותי להוסיף קומה והתבונן בסקרנות כשהמגדל נטה הצידה. כשהמגדל נפל הוא צחק, אסף את הקוביות והציע שנבנה יחד גשר ארוך לרכבת.",
+    )
+    .unwrap();
+    // From the bank.
+    let bank = core.phrase_bank(&id).unwrap();
+    let all: Vec<dv_domain::BankChoice> = bank
+        .iter()
+        .filter(|g| g.section == "dsm")
+        .flat_map(|g| {
+            g.items.iter().map(|i| dv_domain::BankChoice {
+                group: g.key.clone(),
+                item: i.key.clone(),
+                option: i.options.first().unwrap().key.clone(),
+            })
+        })
+        .collect();
+    core.add_bank_paragraphs(&id, "dsm", &all).unwrap();
+    let detail = core.case_detail(&id).unwrap();
+    let copied = |key: &str| {
+        detail
+            .sections
+            .iter()
+            .find(|s| s.key == key)
+            .unwrap()
+            .paragraphs
+            .iter()
+            .any(|p| {
+                p.notes
+                    .iter()
+                    .any(|n| n.kind == crate::NoteKind::PastReportOverlap)
+            })
+    };
+    assert!(copied("appearance"));
+    assert!(!copied("emotional"));
+    assert!(!copied("dsm"));
+}
+
 // ------------------------------------------------------------ D-232, D-233, D-234
 
 /// Her own approved paragraphs of a case, long enough to be kept as a finished report.
@@ -2186,6 +2241,25 @@ fn a_finished_report_goes_with_its_case_and_needs_her_own_writing() {
     assert_eq!(core.style_overview().unwrap().sources.len(), 1);
     core.forget_final_style(&case_id);
     assert!(core.style_overview().unwrap().sources.is_empty());
+}
+
+/// D-232 with D-231: after an export, her own paragraphs are not "copied from another
+/// report" in their own case.
+#[test]
+fn a_finished_report_is_not_a_copy_of_itself() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    assert_eq!(core.style_overview().unwrap().sources.len(), 1);
+    let detail = core.case_detail(&case_id).unwrap();
+    let noted = detail.sections.iter().any(|s| {
+        s.paragraphs.iter().any(|p| {
+            p.notes
+                .iter()
+                .any(|n| n.kind == crate::NoteKind::PastReportOverlap)
+        })
+    });
+    assert!(!noted);
 }
 
 /// D-232: "forget what was learned from the reports I finished" removes their copies too,

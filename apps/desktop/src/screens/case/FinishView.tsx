@@ -15,7 +15,7 @@ import { CancelQuestion, useCancelAsk } from "../../components/CancelAsk";
 import { REPORT_NOTE_TITLE, ReportCheckItem, useReportCheckResult } from "../../components/ReportCheck";
 import type { CaseApi } from "../CaseScreen";
 import { LetterCard } from "./LetterCard";
-import { childLabel } from "./ReportView";
+import { childLabel, reportTitle } from "./ReportView";
 import type { NoteKind } from "../../ipc/generated/NoteKind";
 import "./FinishView.css";
 
@@ -281,6 +281,12 @@ export function FinishView({ api, onExport, onOpen }: { api: CaseApi; onExport: 
       text: `${closingEmpty.length === 1 ? "עוד לא נכתב" : "עוד לא נכתבו"}: ${names(closingEmpty)}. הקובץ יכול לצאת גם בלעדיהם.`,
       open: closingEmpty[0]?.key ?? "", leave: false,
     });
+  }
+  // D-230: what a careful colleague would look at before the file goes out. Advice that
+  // points at a section; she may leave a note that does not apply to this report.
+  for (const n of check?.completeness ?? []) {
+    const section = content.find((s) => s.key === n.section);
+    checkCards.push({ type: "line", key: `whole:${n.section}:${n.text}`, title: "בדיקת שלמות", where: section?.title ?? "", text: n.text, open: section?.key ?? null, leave: true });
   }
   if (waiting.length > 0) {
     checkCards.push({
@@ -553,7 +559,7 @@ export function FinishView({ api, onExport, onOpen }: { api: CaseApi; onExport: 
         <div className="finish-preview" role="region" tabIndex={0} aria-label="תצוגה מקדימה של הקובץ">
           <article className="a4 a4-small" style={{ fontFamily: settings?.font ? `"${settings.font}", var(--font-display)` : undefined }}>
             <header className="a4-header">{settings?.confidentiality}</header>
-            <h1 className="a4-title">{settings?.title ?? "דוח אבחון פסיכולוגי"}</h1>
+            <h1 className="a4-title">{reportTitle(detail.meta.template, settings?.title)}</h1>
             <dl className="a4-info">
               {child && <><dt>{childLabel(detail.meta.child_gender)}</dt><dd>{child}</dd></>}
               {detail.meta.age && <><dt>גיל בזמן האבחון</dt><dd>{ageWords(detail.meta.age)}</dd></>}

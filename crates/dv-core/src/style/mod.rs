@@ -1356,6 +1356,70 @@ pub(crate) fn overlap_warning(
         .collect())
 }
 
+/// The words of a run in the check of a copied paragraph (D-231).
+const COPY_NGRAM: usize = 5;
+/// A paragraph shorter than this many runs of her own words is never called a copy.
+const COPY_MIN_RUNS: usize = 15;
+/// The share of the runs that are another child's, from which the paragraph gets the note.
+const COPY_SHARE: f64 = 0.6;
+
+/// Is a paragraph of hers mostly a paragraph of a past report? (D-231.) The runs of
+/// [`COPY_NGRAM`] words of her past reports that are about one child (her fixed wording,
+/// which recurs across children, is not in the index), and the runs of the bank of wording,
+/// which are never counted: a paragraph put together from the bank is not a copy.
+pub(crate) struct CopyCheck {
+    index: HashSet<String>,
+    bank: HashSet<String>,
+}
+
+impl CopyCheck {
+    /// For the paragraphs of `case_id`: the report she finished for this very case (D-232)
+    /// is not another child's report, and is left out.
+    pub(crate) fn load(v: &Vault, case_id: &str) -> Result<Option<Self>, CoreError> {
+        let own = final_source_id(v, case_id);
+        let mut rows = v.style_sources()?;
+        rows.retain(|r| r.id != own);
+        if rows.is_empty() {
+            return Ok(None);
+        }
+        let sources: Vec<StoredSource> = rows
+            .iter()
+            .map(|s| parse(&s.json))
+            .collect::<Result<_, _>>()?;
+        let ids: Vec<String> = rows.into_iter().map(|r| r.id).collect();
+        let index = source_index(&sources, &child_groups(v, &ids)?, COPY_NGRAM);
+        let bank = dv_domain::bank_fixed_texts()
+            .iter()
+            .flat_map(|t| ngrams(t, COPY_NGRAM))
+            .collect();
+        Ok(Some(Self { index, bank }))
+    }
+
+    /// The note for `text`, when most of what is not her fixed wording is word for word in
+    /// one child's past report.
+    pub(crate) fn note(&self, text: &str) -> Option<String> {
+        let words = overlap_words(text);
+        if words.len() < COPY_NGRAM + COPY_MIN_RUNS {
+            return None;
+        }
+        let runs: Vec<String> = words
+            .windows(COPY_NGRAM)
+            .map(|g| g.join(" "))
+            .filter(|g| !self.bank.contains(g))
+            .collect();
+        if runs.len() < COPY_MIN_RUNS {
+            return None;
+        }
+        let copied = runs.iter().filter(|g| self.index.contains(*g)).count();
+        #[allow(clippy::cast_precision_loss)]
+        let share = copied as f64 / runs.len() as f64;
+        (share >= COPY_SHARE).then(|| {
+            "רוב הפסקה זהה מילה במילה לפסקה מדוח אחר שב\"הדוחות שלי\". כדאי לעבור עליה ולוודא שכל פרט בה שייך לתיק הזה: דוגמאות, מספרים, לשון זכר ונקבה."
+                .to_owned()
+        })
+    }
+}
+
 // ------------------------------------------------------------ local style model
 
 const LOCAL_STYLE_KEY: &str = "style_local";
@@ -2164,7 +2228,7 @@ impl Core {
                 .skeletons
                 .iter()
                 .filter_map(|k| {
-                    let title = [None, Some(dv_domain::INSTITUTE_TEMPLATE)]
+                    let title = dv_domain::TEMPLATES
                         .into_iter()
                         .filter_map(|t| ReportStructure::for_template(t).ok())
                         .find_map(|st| st.section(&k.section).map(|x| x.title.clone()))?;

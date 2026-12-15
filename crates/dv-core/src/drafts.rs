@@ -130,6 +130,18 @@ impl Core {
         // The scores the body gives (D-219), read once and only when the summary has text.
         let summary_body: std::cell::OnceCell<Vec<dv_domain::ScoreMention>> =
             std::cell::OnceCell::new();
+        // Her past reports, read only when a paragraph of hers is long enough to be a copy.
+        // Read afresh each time (about 30 ms with twenty long reports, measured): text of
+        // other children's reports is not kept in memory between calls.
+        let copied = if shown
+            .values()
+            .flatten()
+            .any(|d| d.author == Author::User && d.text_tagged.split_whitespace().count() >= 20)
+        {
+            style::CopyCheck::load(v, case_id)?
+        } else {
+            None
+        };
         let mut sections = Vec::new();
         for part in &structure.parts {
             for s in &part.sections {
@@ -263,6 +275,17 @@ impl Core {
                             interpretations.notes(&d.text_tagged),
                         ));
                         notes.extend(tag(NoteKind::NumberNotInSources, unfounded));
+                        // A paragraph of hers that is mostly a paragraph of another child's
+                        // report (D-231): her habit of writing over an old report is where
+                        // most mistakes come from. Not the signature.
+                        if d.author == Author::User && s.key != "signature" {
+                            if let Some(check) = &copied {
+                                notes.extend(tag(
+                                    NoteKind::PastReportOverlap,
+                                    check.note(&d.text_tagged).into_iter().collect(),
+                                ));
+                            }
+                        }
                         let warnings: Vec<String> = notes.iter().map(|n| n.text.clone()).collect();
                         // What the answer and the check against the sources said about this
                         // wording (D-161), then the proofreading. Nothing is said twice.
@@ -659,7 +682,93 @@ impl Core {
         Ok(added)
     }
 
+    /// Her bank of wording for the case (D-227): the decisions of each section of its
+    /// report, worded for its child (name, gender, age) and with the scores of its sheets.
+    /// Read on her computer only; nothing is sent.
+    pub fn phrase_bank(&mut self, case_id: &str) -> Result<Vec<dv_domain::BankGroup>, CoreError> {
+        let v = self.vault_ref()?;
+        let structure = crate::structure_for(v, case_id)?;
+        let meta = v.case_meta(case_id)?;
+        let name = child_first_name(&v.identities(case_id)?);
+        let sheets = score_sheets(v, case_id, &v.inputs(case_id)?)?;
+        let groups = dv_domain::bank_groups(&dv_domain::BankContext {
+            gender: meta.child_gender,
+            name: name.as_deref(),
+            age: meta.age.map(dv_domain::Age::in_words),
+            sheets: &sheets,
+        });
+        Ok(groups
+            .into_iter()
+            .filter(|g| structure.contains(&g.section))
+            .collect())
+    }
+
+    /// Her choices from the bank as paragraphs of `section_key` (D-227), stored as her own
+    /// approved paragraphs at the end of the section, in the bank's order. Fixed wording put
+    /// together in code: nothing is sent, and no AI writes it. Returns how many paragraphs
+    /// were added; one already in the section is not added twice.
+    pub fn add_bank_paragraphs(
+        &mut self,
+        case_id: &str,
+        section_key: &str,
+        choices: &[dv_domain::BankChoice],
+    ) -> Result<u32, CoreError> {
+        let groups = self.phrase_bank(case_id)?;
+        if !groups.iter().any(|g| g.section == section_key) {
+            return Err(CoreError::NotFound("הסעיף".to_owned()));
+        }
+        let paragraphs = dv_domain::bank_paragraphs(&groups, section_key, choices)
+            .map_err(|_| CoreError::Refused("הבחירה לא נמצאה ברשימת הניסוחים.".to_owned()))?;
+        if paragraphs.is_empty() {
+            return Err(CoreError::Refused("לא נבחר אף ניסוח.".to_owned()));
+        }
+        let present: Vec<String> = {
+            let v = self.vault_ref()?;
+            let identities = v.identities(case_id)?;
+            let masks = v.masks(case_id)?;
+            let practitioner = v.practitioner()?.names.first().cloned();
+            v.drafts(case_id, section_key)?
+                .iter()
+                .filter(|d| matches!(d.status, DraftStatus::Proposed | DraftStatus::Approved))
+                .map(|d| {
+                    shown_paragraph(
+                        &d.text_tagged,
+                        d.author,
+                        &identities,
+                        practitioner.as_deref(),
+                        &masks,
+                    )
+                    .trim()
+                    .to_owned()
+                })
+                .collect()
+        };
+        let mut added = 0u32;
+        for text in paragraphs {
+            if present.iter().any(|p| p == text.trim()) {
+                continue;
+            }
+            self.add_own_paragraph(case_id, section_key, &text)?;
+            added += 1;
+        }
+        if added == 0 {
+            return Err(CoreError::Refused(
+                "הניסוחים שבחרת כבר נמצאים בסעיף.".to_owned(),
+            ));
+        }
+        Ok(added)
+    }
+
     // ------------------------------------------------------------ AI: prepare → approve → send
+}
+
+/// The child's first name, as her sentences use it: the first word of the name in the case.
+fn child_first_name(identities: &[dv_domain::Identity]) -> Option<String> {
+    identities
+        .iter()
+        .find(|i| i.role == Role::Child)
+        .and_then(|i| i.value.split_whitespace().next())
+        .map(str::to_owned)
 }
 
 /// A stored paragraph (or an earlier wording of one) as she sees it and exports it: hers with

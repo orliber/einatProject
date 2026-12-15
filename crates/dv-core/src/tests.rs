@@ -14,6 +14,7 @@ use serde_json::{json, Value};
 use super::*;
 
 mod access;
+mod bank;
 mod binding;
 mod briefs;
 mod clinic;
@@ -2061,6 +2062,8 @@ fn fixed_prompt_text_never_collides_with_a_childs_name() {
         dv_ai::prompts::LETTER_TITLE_SCHOOL,
     ]
     .into_iter()
+    // What is primary (D-229): fixed words that go out with the summary.
+    .chain(dv_domain::PRIMARY_TEXTS)
     .chain(
         ["expand", "shorten", "analyze", "recommend", "rephrase"]
             .into_iter()

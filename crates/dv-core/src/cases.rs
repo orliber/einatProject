@@ -36,13 +36,20 @@ impl Core {
         identities: Vec<IdentityInput>,
     ) -> Result<String, CoreError> {
         check_meta(&meta)?;
-        // Every new case is in the institute's report (D-066); a template is never chosen
-        // from outside.
-        meta.template = Some(dv_domain::INSTITUTE_TEMPLATE.to_owned());
+        // Every new case is in the institute's report (D-066), unless she opened it as an
+        // emotional evaluation (D-228). No other template is ever chosen from outside.
+        meta.template = Some(
+            match meta.template.as_deref() {
+                Some(dv_domain::EMOTIONAL_TEMPLATE) => dv_domain::EMOTIONAL_TEMPLATE,
+                _ => dv_domain::INSTITUTE_TEMPLATE,
+            }
+            .to_owned(),
+        );
         // A case's own guide lines are written in it, one section at a time.
         meta.guides = None;
         meta.dsm_severity = None;
         meta.dsm_outcome = None;
+        meta.primary_axis = None;
         meta.letter_left_out = None;
         let v = self.vault_mut()?;
         let id = v.create_case(&meta)?;
@@ -83,6 +90,7 @@ impl Core {
             guides: None,
             dsm_severity: None,
             dsm_outcome: None,
+            primary_axis: None,
             letter_left_out: None,
         };
         let id = self.create_case(
@@ -118,6 +126,7 @@ impl Core {
         meta.guides = kept.guides;
         meta.dsm_severity = kept.dsm_severity;
         meta.dsm_outcome = kept.dsm_outcome;
+        meta.primary_axis = kept.primary_axis;
         meta.letter_left_out = kept.letter_left_out;
         self.vault_mut()?.update_case_meta(case_id, &meta)?;
         self.forget_pending(case_id);
@@ -180,6 +189,19 @@ impl Core {
     ) -> Result<(), CoreError> {
         let mut meta = self.vault_ref()?.case_meta(case_id)?;
         meta.dsm_outcome = outcome;
+        self.vault_mut()?.update_case_meta(case_id, &meta)?;
+        self.forget_pending(case_id);
+        Ok(())
+    }
+
+    /// The axis she decided is the primary one (D-229); `None`: not set.
+    pub fn set_primary_axis(
+        &mut self,
+        case_id: &str,
+        axis: Option<dv_domain::PrimaryAxis>,
+    ) -> Result<(), CoreError> {
+        let mut meta = self.vault_ref()?.case_meta(case_id)?;
+        meta.primary_axis = axis;
         self.vault_mut()?.update_case_meta(case_id, &meta)?;
         self.forget_pending(case_id);
         Ok(())

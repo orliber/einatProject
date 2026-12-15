@@ -4,6 +4,7 @@ import type { Consent } from "./Consent";
 import type { DsmOutcome } from "./DsmOutcome";
 import type { DsmSeverity } from "./DsmSeverity";
 import type { GrammaticalGender } from "./GrammaticalGender";
+import type { PrimaryAxis } from "./PrimaryAxis";
 
 export type CaseMeta = { code: string, age: Age | null, child_gender: GrammaticalGender | null, current_section: string | null, 
 /**
@@ -33,6 +34,11 @@ dsm_severity?: DsmSeverity,
  * open. Her decision, never drafted. Absent: not set, and the section is as before.
  */
 dsm_outcome?: DsmOutcome, 
+/**
+ * The axis she decided is the primary one (D-229): what the summary's synthesis turns
+ * on. Her decision, never drafted. Absent: not set.
+ */
+primary_axis?: PrimaryAxis, 
 /**
  * The approved recommendations she left out of the letters (round 44), by paragraph id.
  * Every other approved one goes in, also one approved or rewritten later (D-083: all are

@@ -13,6 +13,8 @@ import { SectionGuide, guideOpenKey } from "../../components/SectionGuide";
 import { SectionLibraryPanel } from "../../components/SectionLibrary";
 import { DsmSeverityPanel, outcomeWords } from "../../components/DsmSeverity";
 import { AdosItemsPanel } from "../../components/AdosItems";
+import { PhraseBankPanel } from "../../components/PhraseBank";
+import { PrimaryAxisPanel } from "../../components/PrimaryAxis";
 import { LocalText, type LocalTextHandle } from "../../components/LocalText";
 import { PARAGRAPH_HINTS } from "../../i18n/suggestions";
 import { ParagraphVersions } from "../../components/ParagraphVersions";
@@ -112,7 +114,7 @@ export function ReportView({ api, current, focus, onPick }: {
       <div className="report-desk">
         <article className="a4" style={look.style} aria-label="הדוח, כמו בקובץ">
           <header className="a4-header">{settings?.confidentiality}</header>
-          <h1 className="a4-title">{settings?.title ?? "דוח אבחון פסיכולוגי"}</h1>
+          <h1 className="a4-title">{reportTitle(detail.meta.template, settings?.title)}</h1>
           <dl className="a4-info">
             {child && <><dt>{childLabel(detail.meta.child_gender)}</dt><dd>{child}</dd></>}
             {detail.meta.age && <><dt>גיל בזמן האבחון</dt><dd>{ageWords(detail.meta.age)}</dd></>}
@@ -147,6 +149,12 @@ const hasDraft = (s: Section) => s.paragraphs.some((p) => p.status === "proposed
 
 /** The label of the child's name in the report's header, by the case's grammatical gender:
  *  the same on the report page and on the finish page. */
+/** The title on the report, as the file will carry it: hers, except on an emotional
+ *  evaluation, which is a report of another kind (D-228). */
+export function reportTitle(template: string | undefined, own: string | undefined): string {
+  return template === "emotional-v1" ? "דוח הערכה רגשית" : own ?? "דוח אבחון פסיכולוגי";
+}
+
 export function childLabel(gender: CaseDetail["meta"]["child_gender"]): string {
   return gender === "female" ? "שם הילדה" : gender === "male" ? "שם הילד" : "שם הילד/ה";
 }
@@ -891,6 +899,10 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
       {focused && s.key === "communication" && !job && (
         <div className="a4-panel"><AdosItemsPanel caseId={caseId} onAdded={reload} /></div>
       )}
+      {focused && s.key === "summary" && !job && (
+        <div className="a4-panel"><PrimaryAxisPanel caseId={caseId} axis={detail.meta.primary_axis} onSaved={reload} /></div>
+      )}
+      {focused && !job && <div className="a4-panel a4-bank"><PhraseBankPanel caseId={caseId} sectionKey={s.key} onAdded={reload} /></div>}
       {s.key === "diagnoses" && library && <div className="a4-panel">{library}</div>}
 
       {ok.length > 0 && slot("first")}
