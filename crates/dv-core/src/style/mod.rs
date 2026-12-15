@@ -550,6 +550,14 @@ fn note_decisions(previous: &StyleProfile, profile: &mut StyleProfile, stored: &
             }
         }
     }
+    // What she brought back (an undone removal) is no longer "removed": the next build may
+    // offer it again.
+    stored.removed.retain(|r| {
+        !profile
+            .items
+            .iter()
+            .any(|i| i.kind == r.kind && i.section == r.section && i.text == r.text)
+    });
     let extra = stored.removed.len().saturating_sub(MAX_REMOVED);
     stored.removed.drain(..extra);
     // An item no longer in the profile has no earlier wording to keep.

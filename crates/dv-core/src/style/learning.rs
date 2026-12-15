@@ -121,7 +121,7 @@ impl Core {
                 None => by_section.push((section.clone(), vec![text])),
             }
         }
-        let stored_parts = self.with_style_ctx(|ctx, _| {
+        let neutral = self.with_style_ctx(|ctx, _| {
             let mut out = Vec::new();
             for (section, texts) in &by_section {
                 let (scored, _) = tag_scores(&tags_to_roles(&texts.join("\n\n")));
@@ -140,7 +140,18 @@ impl Core {
                 });
             }
             Ok(out)
-        })?;
+        });
+        // Text that could not be neutralized is not kept, and neither is the copy of an
+        // earlier export: it no longer says what the report says.
+        let stored_parts = match neutral {
+            Ok(parts) => parts,
+            Err(e) => {
+                if self.vault_ref()?.style_source(&id)?.is_some() {
+                    self.delete_style_source(&id)?;
+                }
+                return Err(e);
+            }
+        };
         let total: u32 = stored_parts.iter().map(|p| words(&p.text)).sum();
         if total < FINAL_MIN_WORDS {
             if self.vault_ref()?.style_source(&id)?.is_some() {
@@ -158,9 +169,22 @@ impl Core {
             finished: true,
         };
         self.vault_mut()?.put_style_source(&id, &json(&stored)?)?;
-        // Reports of one child count once: the case is the child.
+        // Reports of one child count once: the same keyed hash an uploaded report of this
+        // child carries, so an upload, a finished report and a later assessment of one child
+        // are one child. A case without a child's name counts alone.
+        let name = self
+            .vault_ref()?
+            .identities(case_id)?
+            .into_iter()
+            .find(|i| i.role == dv_domain::Role::Child)
+            .and_then(|i| i.value.split_whitespace().next().map(normalize))
+            .filter(|n| !n.is_empty());
+        let child = match name {
+            Some(n) => self.with_style_ctx(|_, hasher| Ok(hasher.token_hmac(&n)))?,
+            None => final_key(self.vault_ref()?, case_id),
+        };
         let mut children = past_children(self.vault_ref()?)?;
-        children.insert(id.clone(), final_key(self.vault_ref()?, case_id));
+        children.insert(id.clone(), child);
         self.vault_mut()?
             .set_secret(CHILDREN_KEY, &json(&children)?)?;
         // The newest are kept; the oldest finished report gives way.
@@ -184,6 +208,16 @@ impl Core {
             return;
         };
         let key = final_key(v, case_id);
+        // Its copy among her reports goes first (D-232), whatever becomes of the figures: the
+        // row itself, and then the bookkeeping around it.
+        let id = final_source_id(v, case_id);
+        if let Ok(v) = self.vault_mut() {
+            let _ = v.delete_style_source(&id);
+        }
+        let _ = self.delete_style_source(&id);
+        let Ok(v) = self.vault_ref() else {
+            return;
+        };
         let Ok(mut local) = local_style(v) else {
             return;
         };
@@ -191,22 +225,22 @@ impl Core {
             if let (Ok(doc), Ok(v)) = (json(&local), self.vault_mut()) {
                 let _ = v.set_secret(LOCAL_STYLE_KEY, &doc);
             }
-        } // ...and its copy among her reports goes with it (D-232).
-        let id = self
-            .vault_ref()
-            .map(|v| final_source_id(v, case_id))
-            .unwrap_or_default();
-        if self
-            .vault_ref()
-            .is_ok_and(|v| v.style_source(&id).is_ok_and(|s| s.is_some()))
-        {
-            let _ = self.delete_style_source(&id);
         }
     }
 
     /// Forget what was learned from her edits and finished reports (the suggestions, the
-    /// figures and the closeness record). Her past reports and her profile stay.
+    /// figures, the closeness record, and the copies of the reports she finished in the
+    /// program, D-232). The reports she uploaded and her profile stay.
     pub fn forget_style_learning(&mut self) -> Result<(), CoreError> {
+        let finished: Vec<String> = self
+            .stored_sources()?
+            .into_iter()
+            .filter(|(_, _, s)| s.finished)
+            .map(|(id, _, _)| id)
+            .collect();
+        for id in &finished {
+            self.delete_style_source(id)?;
+        }
         let mut local = local_style(self.vault_ref()?)?;
         local.model.forget_learning();
         local.draft_fit.clear();

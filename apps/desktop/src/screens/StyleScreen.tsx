@@ -304,7 +304,7 @@ export function StyleScreen({ section }: { section?: string | undefined } = {}) 
       )}
       {forgetting && (
         <ConfirmDialog danger title="לשכוח את מה שנלמד" action="לשכוח"
-          text="מה שנלמד מהתיקונים שלך יימחק. הדוחות הישנים והפרופיל נשארים."
+          text="מה שנלמד מהתיקונים שלך יימחק, וגם העותקים של הדוחות שסיימת בתוכנה. הדוחות שהעלית והפרופיל נשארים."
           onClose={() => setForgetting(false)}
           onConfirm={async () => { await ipc.forgetStyleLearning(); setForgetting(false); notify("מה שנלמד נמחק."); await reload(); }} />
       )}

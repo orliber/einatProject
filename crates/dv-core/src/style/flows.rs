@@ -2188,6 +2188,45 @@ fn a_finished_report_goes_with_its_case_and_needs_her_own_writing() {
     assert!(core.style_overview().unwrap().sources.is_empty());
 }
 
+/// D-232: "forget what was learned from the reports I finished" removes their copies too,
+/// and leaves the reports she uploaded.
+#[test]
+fn forgetting_the_learning_removes_the_finished_reports_and_keeps_her_uploads() {
+    let (_dir, mut core) = vault(None);
+    upload(&mut core);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    assert_eq!(core.style_overview().unwrap().sources.len(), 2);
+    core.forget_style_learning().unwrap();
+    let sources = core.style_overview().unwrap().sources;
+    assert_eq!(sources.len(), 1);
+    assert!(!sources[0].finished, "the uploaded report stays");
+}
+
+/// D-234: a removal she undid is no longer remembered as removed, so the next build may
+/// learn the item again.
+#[test]
+fn an_undone_removal_is_not_remembered_as_removed() {
+    let (_dir, mut core) = vault(None);
+    case(&mut core);
+    let rule = |text: &str| item(None, dv_ai::StyleKind::Rule, text);
+    let view = core
+        .apply_style_profile(dv_ai::StyleProfile {
+            items: vec![rule("לכתוב בזמן הווה"), rule("לפתוח בחוזקות")],
+            reports: 0,
+        })
+        .unwrap();
+    let all = view.profile.clone();
+    let mut less = all.clone();
+    less.items.truncate(1);
+    core.apply_style_profile(less).unwrap();
+    assert_eq!(core.active_profile().unwrap().unwrap().removed.len(), 1);
+    core.apply_style_profile(all).unwrap();
+    let stored = core.active_profile().unwrap().unwrap();
+    assert_eq!(stored.profile.items.len(), 2);
+    assert!(stored.removed.is_empty());
+}
+
 /// D-232: finished reports do not take the room of the reports she uploads, and do not
 /// count twice in her figures.
 #[test]

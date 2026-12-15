@@ -112,7 +112,7 @@ export function SectionBoard({ o, running, onReadScores, start }: {
           <Interpretations o={o} running={running} onRead={onReadScores} />
         </section>
       ) : state ? (
-        <SectionDetail key={state.key} o={o} state={state} />
+        <SectionDetail key={state.key} o={o} state={state} running={running} />
       ) : null}
     </div>
   );
@@ -130,7 +130,7 @@ function basis(state: StyleSectionState): string {
   return `${state.reports === 1 ? "הסעיף מופיע בדוח אחד שלך." : `הסעיף מופיע ב-${state.reports} דוחות שלך.`}${more}`;
 }
 
-function SectionDetail({ o, state }: { o: StyleOverview; state: StyleSectionState }) {
+function SectionDetail({ o, state, running }: { o: StyleOverview; state: StyleSectionState; running: boolean }) {
   const ai = useAi();
   const general = state.key === GENERAL_KEY;
   const scope = general ? null : state.key;
@@ -169,7 +169,7 @@ function SectionDetail({ o, state }: { o: StyleOverview; state: StyleSectionStat
         </div>
       )}
 
-      <Items o={o} scope={scope} />
+      <Items o={o} scope={scope} running={running} />
 
       {general && <Learned o={o} />}
       <Preview o={o} sectionKey={state.key} general={general} />
@@ -180,7 +180,7 @@ function SectionDetail({ o, state }: { o: StyleOverview; state: StyleSectionStat
 /** The profile's items for one section, each changed on the spot: a switch, the wording,
  * removal, and items of her own. Every change is in use at once (a new version behind the
  * scenes); removal can be undone from the notice. */
-function Items({ o, scope }: { o: StyleOverview; scope: string | null }) {
+function Items({ o, scope, running }: { o: StyleOverview; scope: string | null; running: boolean }) {
   const { fail, notify } = useApp();
   const qc = useQueryClient();
   const ids = useId();
@@ -190,21 +190,25 @@ function Items({ o, scope }: { o: StyleOverview; scope: string | null }) {
   const [text, setText] = useState("");
   const [adding, setAdding] = useState<string | null>(null);
   const [fresh, setFresh] = useState("");
-  const locked = o.draft !== null;
+  // While a build runs its draft is on the way: a change here would race with it.
+  const locked = o.draft !== null || running;
   const profile: StyleProfile = o.active?.profile ?? { items: [], reports: 0 };
   const mine = profile.items.filter((i) => i.section === scope);
 
-  async function apply(items: StyleItem[], done?: { text: string; undo?: StyleItem[] }): Promise<boolean> {
+  /** `items` is the whole list, or a change to the list as it is when the change runs (an
+   * undo runs later, over whatever she did meanwhile). */
+  async function apply(items: StyleItem[] | ((now: StyleItem[]) => StyleItem[]), done?: { text: string; undo?: StyleItem }): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
     setError(null);
     try {
-      await ipc.applyStyleProfile({ items, reports: profile.reports });
+      const now = qc.getQueryData<StyleOverview>(["style"])?.active?.profile ?? profile;
+      await ipc.applyStyleProfile({ items: typeof items === "function" ? items(now.items) : items, reports: now.reports });
       await qc.invalidateQueries({ queryKey: ["style"] });
       await qc.invalidateQueries({ queryKey: ["style-preview"] });
       if (done) {
         const back = done.undo;
-        notify(done.text, back ? { label: "ביטול", run: () => void apply(back) } : undefined);
+        notify(done.text, back ? { label: "ביטול", run: () => void apply((list) => (list.some((x) => x.id === back.id) ? list : [...list, back])) } : undefined);
       }
       return true;
     } catch (e) {
@@ -218,7 +222,7 @@ function Items({ o, scope }: { o: StyleOverview; scope: string | null }) {
 
   return (
     <div className="style-groups">
-      {locked && <p className="hint" role="note">טיוטת פרופיל מחכה לאישור שלך למעלה. אחרי האישור אפשר לשנות כאן.</p>}
+      {locked && <p className="hint" role="note">{running ? "הבנייה רצה עכשיו. כשתסתיים אפשר לשנות כאן." : "טיוטת פרופיל מחכה לאישור שלך למעלה. אחרי האישור אפשר לשנות כאן."}</p>}
       {GROUPS.map((g) => {
         const list = mine.filter((i) => g.kinds.includes(i.kind));
         if (list.length === 0 && !g.add) return null;
@@ -281,7 +285,7 @@ function Items({ o, scope }: { o: StyleOverview; scope: string | null }) {
                           <button type="button" className="btn icon-btn" aria-label="עריכת הנוסח" aria-describedby={textId} disabled={busy}
                             onClick={() => { setEditing(item.id); setText(item.text); }}><EditIcon /></button>
                           <button type="button" className="btn icon-btn" aria-label="הסרה" aria-describedby={textId} disabled={busy}
-                            onClick={() => void apply(profile.items.filter((x) => x.id !== item.id), { text: "הוסר. לא יחזור גם בבנייה הבאה.", undo: profile.items })}><CloseIcon /></button>
+                            onClick={() => void apply(profile.items.filter((x) => x.id !== item.id), { text: "הוסר. לא יחזור גם בבנייה הבאה.", undo: item })}><CloseIcon /></button>
                         </span>
                       )}
                     </li>
@@ -346,7 +350,7 @@ function Preview({ o, sectionKey, general }: { o: StyleOverview; sectionKey: str
               <p className="hint">
                 {q.data.default_style
                   ? "עוד אין כאן משהו משלך (או שהסגנון כבוי), ולכן נשלחים כללי ברירת המחדל של התוכנה:"
-                  : "אלה המילים שנשלחות עם כל בקשת ניסוח, בלי שום פרט מהתיקים. מרשימה ארוכה נבחר בכל בקשה מה שהכי מתאים לחומר של התיק."}
+                  : "אלה המילים שנשלחות עם כל בקשת ניסוח, בלי שום פרט מהתיקים. מרשימה ארוכה נבחר בכל בקשה מה שהכי מתאים לחומר של התיק, ובסעיף שנכתב מציונים מצטרפות הפרשנויות שאישרת לציונים של אותו תיק."}
               </p>
               <ol className="style-preview-lines">
                 {q.data.lines.map((l, i) => <li key={i} className={l.startsWith("- ") ? "style-preview-item" : "style-preview-head"}>{l.startsWith("- ") ? l.slice(2) : l}</li>)}
