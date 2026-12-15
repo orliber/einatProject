@@ -76,10 +76,6 @@ function Typing({ since, approval, follow }: { since: number; approval: string |
   const ai = useAi();
   const { status } = useApp();
   const { words, text } = useLive(approval ?? undefined);
-  // The conversation follows the answer down as it grows, like any chat.
-  useEffect(() => {
-    if (text) follow?.();
-  }, [text, follow]);
   // About how long an answer takes here, at this answer speed (measured on this computer).
   const [estimate] = useState(() => estimateMs("consult", status.speed, status.demo_mode));
   const [known] = useState(() => status.demo_mode || learned("consult", status.speed));
@@ -93,7 +89,8 @@ function Typing({ since, approval, follow }: { since: number; approval: string |
     <div className="chat-row chat-row-ai" role="status">
       <span className="chat-avatar" aria-hidden="true">{ai.charAt(0)}</span>
       <div className={text ? "chat-bubble chat-bubble-ai chat-live" : "chat-bubble chat-bubble-ai chat-typing"}>
-        <LiveText text={text} className="live-text-chat serif" rich />
+        {/* The conversation follows the answer down word by word, like any chat. */}
+        <LiveText text={text} className="live-text-chat serif" rich onGrow={follow} />
         {!text && <span className="dots" aria-hidden="true"><i /><i /><i /></span>}
         {/* A screen reader hears "כותב" once: the clock that moves every second is for the eyes
             only, or it would be read again and again while she waits (UID-12). */}
@@ -165,7 +162,13 @@ export function ConsultScreen({ caseId }: { caseId?: string | undefined }) {
   // name: in discreet mode it is "שיחה" and the date.
   const historyTitle = (c: { title: string }) => (discreet ? "שיחה" : c.title || "שיחה");
 
-  const followDown = useCallback(() => end.current?.scrollIntoView({ block: "end" }), []);
+  // The answer was written before her eyes: the finished one takes its place without sliding in.
+  const sawLive = useRef(false);
+  const [settled, setSettled] = useState<number | null>(null);
+  const followDown = useCallback(() => {
+    sawLive.current = true;
+    end.current?.scrollIntoView({ block: "end" });
+  }, []);
   // Follow the conversation down, like any chat.
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end", behavior: scrollGlide() });
@@ -220,10 +223,16 @@ export function ConsultScreen({ caseId }: { caseId?: string | undefined }) {
       if (!status.demo_mode) recordDuration("consult", status.speed, Date.now() - started);
       setLeftOut(r.left_out);
       setConversation(r.conversation_id);
+      const at = now();
       setTurns((all) => [
         ...all.map((t) => (t.pending ? { ...t, pending: false, hidden } : t)),
-        { role: "assistant", text: r.answer, demo: r.demo, at: now() },
+        { role: "assistant", text: r.answer, demo: r.demo, at },
       ]);
+      // The finished answer and the one being written are never on the page together.
+      setWaitingSince(null);
+      setSending(null);
+      if (sawLive.current) setSettled(at);
+      sawLive.current = false;
       await qc.invalidateQueries({ queryKey: ["consultations"] });
     } catch (err) {
       dropPending();
@@ -383,7 +392,7 @@ export function ConsultScreen({ caseId }: { caseId?: string | undefined }) {
                   </div>
                 </div>
               ) : (
-                <div key={i} className="chat-row chat-row-ai">
+                <div key={i} className={settled === t.at ? "chat-row chat-row-ai chat-settled" : "chat-row chat-row-ai"}>
                   <span className="chat-avatar" aria-hidden="true">{ai.charAt(0)}</span>
                   <div className="chat-col">
                     <div className="chat-bubble chat-bubble-ai serif">

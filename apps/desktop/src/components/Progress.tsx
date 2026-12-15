@@ -155,19 +155,103 @@ export function useWords(approval: string | undefined): number {
   return useLive(approval).words;
 }
 
-/** The words being written, as text only (never markup), kept scrolled to the newest line.
- *  `rich`: laid out like the finished answer (headings, bold, lists; React nodes, never HTML). */
-export function LiveText({ text, className = "", rich = false }: { text: string; className?: string; rich?: boolean }) {
+/** Where the shown text may end, when the pace allows `want` characters of `target`: at the end
+ *  of a word, so no half word and no half mark ("**") flickers on the page. The whole text once
+ *  the pace reaches its end; `from` again when the next word is not yet due. */
+export function wordEnd(target: string, from: number, want: number): number {
+  if (want >= target.length) return target.length;
+  for (let i = Math.floor(want); i > from; i -= 1) {
+    if (/\s/.test(target.charAt(i))) return i;
+  }
+  return from;
+}
+
+/** Seconds in which the words that came but are not yet shown flow in: about one poll and a
+ *  half, so the text keeps moving between two polls and never falls far behind the answer. */
+const FLOW_SECONDS = 0.6;
+/** Characters a second at the least, so the last words of an answer do not crawl. */
+const FLOW_MIN = 45;
+
+function calm(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** The text as it should be on the page right now. The answer comes a few times a second, in
+ *  pieces of a line or two; shown as they come, the text jumps. Here the new words flow in one
+ *  after the other, at the pace the answer is written. Only ever a beginning of `text` (nothing
+ *  is added or changed), and never anything `text` no longer starts with: an answer that starts
+ *  over, or is taken off after a lock, is off the page in the same render. With "reduce motion"
+ *  on in the system the text is shown as it comes. */
+export function useFlow(text: string): string {
+  const [shown, setShown] = useState(0);
+  const still = calm() || typeof requestAnimationFrame !== "function";
+  // What is on the page is a beginning of what came; anything else starts from the first word.
+  const [last, setLast] = useState(text);
+  let at = shown;
+  if (last !== text) {
+    setLast(text);
+    if (!text.startsWith(last.slice(0, shown))) {
+      at = 0;
+      setShown(0);
+    }
+  }
+  at = Math.min(at, text.length);
+  useEffect(() => {
+    if (still || at >= text.length) return;
+    let frame = 0;
+    let before = performance.now();
+    let place = at;
+    const step = (now: number) => {
+      const seconds = Math.min(0.1, Math.max(0, (now - before) / 1000));
+      before = now;
+      place = Math.min(text.length, place + Math.max(FLOW_MIN, (text.length - place) / FLOW_SECONDS) * seconds);
+      const end = place;
+      setShown((was) => Math.max(was, wordEnd(text, Math.min(was, text.length), end)));
+      if (place < text.length) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+    // `at` only says where this text starts from; the frames carry it on from there.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, still]);
+  return still ? text : text.slice(0, at);
+}
+
+/** A "**" that was opened in the line being written and not yet closed: closed here, so the
+ *  words are bold from the first one and the two stars never show as text. */
+export function closeBold(text: string): string {
+  const line = text.slice(text.lastIndexOf("\n") + 1);
+  if ((line.match(/\*\*/g)?.length ?? 0) % 2 === 0) return text;
+  return /\*\*\s*$/.test(line) ? text.replace(/\*\*\s*$/, "") : `${text.trimEnd()}**`;
+}
+
+/** The words being written, as text only (never markup), flowing in word by word and read like
+ *  the finished text: the report's own letters, a paragraph for a paragraph, and a quiet mark
+ *  where the next word comes. The newest line stays in view, unless she scrolled up to read.
+ *  `rich`: laid out like the finished answer (headings, bold, lists; React nodes, never HTML).
+ *  `onGrow`: told after every new word, for a page that follows the answer down. */
+export function LiveText({ text, className = "", rich = false, onGrow }: { text: string; className?: string; rich?: boolean; onGrow?: (() => void) | undefined }) {
   const box = useRef<HTMLDivElement>(null);
+  // Following the newest line, until she scrolls up; again once she is back at the end.
+  const follow = useRef(true);
+  const [scrolled, setScrolled] = useState(false);
+  const shown = useFlow(text);
   useEffect(() => {
     const el = box.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [text]);
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
+    if (shown) onGrow?.();
+  }, [shown, onGrow]);
   if (!text) return null;
+  const onScroll = () => {
+    const el = box.current;
+    if (!el) return;
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+    setScrolled(el.scrollTop > 2);
+  };
+  const paragraphs = shown.split(/\n{2,}/).filter((p) => p.trim());
   return (
-    <div ref={box} className={`live-text ${className}`.trim()} dir="auto" aria-live="off">
-      {rich ? <RichText text={text} /> : text}
-      <span className="live-caret" aria-hidden="true" />
+    <div ref={box} className={`live-text ${scrolled ? "is-scrolled " : ""}${className}`.trim()} dir="auto" aria-live="off" onScroll={onScroll}>
+      {rich ? <RichText text={closeBold(shown)} /> : paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{p}</p>) : <p />}
     </div>
   );
 }

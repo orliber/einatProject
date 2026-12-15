@@ -373,10 +373,17 @@
   gap: 6px;
 }
 .live-text.live-text-chat {
-  background: none;
+  border: 0;
   padding: 0;
   max-height: none;
   overflow: visible;
+  font-size: inherit;
+  line-height: inherit;
+}
+/* The finished answer takes the place of the words that were just written before her eyes:
+   it does not slide in again. */
+.chat-row.chat-settled {
+  animation: none;
 }
 /* The main landmark around the conversation: a role for a screen reader, no box on the page. */
 .consult-main {
