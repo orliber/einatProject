@@ -225,6 +225,15 @@ export function ExportDialog({ api, onClose, letter }: { api: CaseApi; onClose: 
               ) : (
                 check.blocking.map((b, i) => <li key={i} className="bad"><span aria-hidden="true">!</span><span>{b}</span></li>)
               )}
+              {!letter && (check.completeness ?? []).length > 0 && (
+                <li className="warn">
+                  <span aria-hidden="true">!</span>
+                  <details className="grow empty-list">
+                    <summary>{check.completeness.length === 1 ? "בדיקת השלמות מצאה דבר אחד שכדאי לבדוק" : `בדיקת השלמות מצאה ${check.completeness.length} דברים שכדאי לבדוק`}</summary>
+                    <ul className="small">{check.completeness.map((n, i) => <li key={i}>{n.text}</li>)}</ul>
+                  </details>
+                </li>
+              )}
               {check.empty_sections.length > 0 && (
                 <li className="warn">
                   <span aria-hidden="true">!</span>

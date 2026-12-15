@@ -282,6 +282,12 @@ export function FinishView({ api, onExport, onOpen }: { api: CaseApi; onExport: 
       open: closingEmpty[0]?.key ?? "", leave: false,
     });
   }
+  // D-230: what a careful colleague would look at before the file goes out. Advice that
+  // points at a section; she may leave a note that does not apply to this report.
+  for (const n of check?.completeness ?? []) {
+    const section = content.find((s) => s.key === n.section);
+    checkCards.push({ type: "line", key: `whole:${n.section}:${n.text}`, title: "בדיקת שלמות", where: section?.title ?? "", text: n.text, open: section?.key ?? null, leave: true });
+  }
   if (waiting.length > 0) {
     checkCards.push({
       type: "line", key: "waiting", title: "טיוטות שעוד לא אושרו", where: "",

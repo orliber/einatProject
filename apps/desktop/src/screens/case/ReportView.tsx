@@ -13,6 +13,8 @@ import { SectionGuide, guideOpenKey } from "../../components/SectionGuide";
 import { SectionLibraryPanel } from "../../components/SectionLibrary";
 import { DsmSeverityPanel, outcomeWords } from "../../components/DsmSeverity";
 import { AdosItemsPanel } from "../../components/AdosItems";
+import { PhraseBankPanel } from "../../components/PhraseBank";
+import { PrimaryAxisPanel } from "../../components/PrimaryAxis";
 import { LocalText, type LocalTextHandle } from "../../components/LocalText";
 import { PARAGRAPH_HINTS } from "../../i18n/suggestions";
 import { ParagraphVersions } from "../../components/ParagraphVersions";
@@ -891,6 +893,10 @@ function A4Section({ api, section: s, focused, onPick, onNext }: {
       {focused && s.key === "communication" && !job && (
         <div className="a4-panel"><AdosItemsPanel caseId={caseId} onAdded={reload} /></div>
       )}
+      {focused && s.key === "summary" && !job && (
+        <div className="a4-panel"><PrimaryAxisPanel caseId={caseId} axis={detail.meta.primary_axis} onSaved={reload} /></div>
+      )}
+      {focused && !job && <div className="a4-panel a4-bank"><PhraseBankPanel caseId={caseId} sectionKey={s.key} onAdded={reload} /></div>}
       {s.key === "diagnoses" && library && <div className="a4-panel">{library}</div>}
 
       {ok.length > 0 && slot("first")}

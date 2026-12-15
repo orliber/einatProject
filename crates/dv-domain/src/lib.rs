@@ -27,7 +27,7 @@ pub mod synthesis;
 pub use ados::{ados_items, ados_paragraphs, AdosChoice, AdosItem, AdosOption};
 pub use bank::{
     bank_fixed_texts, bank_groups, bank_paragraphs, bank_sections, BankChoice, BankContext,
-    BankGroup, BankItem, BankOption,
+    BankGroup, BankItem, BankJoin, BankOption,
 };
 pub use compare::{compare, comparison_text, ComparisonRow};
 pub use completeness::{check_completeness, CompletenessNote, ReportFacts};

@@ -86,6 +86,39 @@ pub(crate) async fn add_ados_paragraphs(
     with_core(&state, move |c| c.add_ados_paragraphs(&case_id, &choices)).await
 }
 
+/// Her bank of wording for the case (D-227): the decisions of each section, worded for it.
+#[tauri::command]
+pub(crate) async fn phrase_bank(
+    state: tauri::State<'_, AppState>,
+    case_id: String,
+) -> Res<Vec<dv_domain::BankGroup>> {
+    with_core(&state, move |c| c.phrase_bank(&case_id)).await
+}
+
+/// Her choices from the bank into a section, as her own paragraphs (D-227).
+#[tauri::command]
+pub(crate) async fn add_bank_paragraphs(
+    state: tauri::State<'_, AppState>,
+    case_id: String,
+    section_key: String,
+    choices: Vec<dv_domain::BankChoice>,
+) -> Res<u32> {
+    with_core(&state, move |c| {
+        c.add_bank_paragraphs(&case_id, &section_key, &choices)
+    })
+    .await
+}
+
+/// The axis she decided is the primary one (D-229), or none.
+#[tauri::command]
+pub(crate) async fn set_primary_axis(
+    state: tauri::State<'_, AppState>,
+    case_id: String,
+    axis: Option<dv_domain::PrimaryAxis>,
+) -> Res<()> {
+    with_core(&state, move |c| c.set_primary_axis(&case_id, axis)).await
+}
+
 /// The approved recommendations the letters are written from (round 44); `None`: all.
 #[tauri::command]
 pub(crate) async fn set_letter_left_out(

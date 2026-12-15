@@ -37,7 +37,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "background_rows",
@@ -144,7 +147,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "lines",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "parents_portrait",
@@ -174,7 +180,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "setting_talk",
@@ -198,7 +207,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "impression",
@@ -244,7 +256,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "cognitive_openers",
@@ -274,7 +289,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "score_meaning",
@@ -340,7 +358,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "comprehension",
@@ -364,7 +385,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "relative_place",
@@ -394,7 +418,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "ados_result",
@@ -444,7 +471,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "language_case",
@@ -479,7 +509,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "attribution",
@@ -542,7 +575,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "screening",
@@ -588,7 +624,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "abas",
@@ -618,7 +657,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "dsm_opening",
@@ -647,7 +689,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "dsm_a",
@@ -703,7 +748,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "lines",
+    "lead": "1. לקות עקבית ומתמשכת בתקשורת חברתית ובאינטראקציה חברתית, המתבטאת בכל הסעיפים הבאים:",
+    "tail": ""
   },
   {
     "key": "dsm_b",
@@ -775,7 +823,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "lines",
+    "lead": "2. דפוסים מוגבלים וחזרתיים של התנהגות, תחומי עניין או פעילויות, כפי שבאים לידי ביטוי לפחות בשניים מהסעיפים הבאים:",
+    "tail": ""
   },
   {
     "key": "dsm_rest",
@@ -836,7 +887,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "lines",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "emotional_frame",
@@ -988,7 +1042,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "cbcl",
@@ -1007,7 +1064,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "dyads",
@@ -1048,7 +1108,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "each",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "synthesis",
@@ -1137,7 +1200,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "sentences",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "diagnoses",
@@ -1199,7 +1265,10 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "each",
+    "lead": "",
+    "tail": ""
   },
   {
     "key": "recommendations",
@@ -1383,6 +1452,9 @@
           }
         ]
       }
-    ]
+    ],
+    "join": "each",
+    "lead": "",
+    "tail": ""
   }
 ]

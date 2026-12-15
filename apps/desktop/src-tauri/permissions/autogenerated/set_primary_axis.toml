@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-primary-axis"
+description = "Enables the set_primary_axis command without any pre-configured scope."
+commands.allow = ["set_primary_axis"]
+
+[[permission]]
+identifier = "deny-set-primary-axis"
+description = "Denies the set_primary_axis command without any pre-configured scope."
+commands.deny = ["set_primary_axis"]

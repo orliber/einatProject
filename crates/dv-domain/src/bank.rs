@@ -764,22 +764,25 @@ pub struct BankGroup {
     pub title: String,
     pub hint: String,
     pub items: Vec<BankItem>,
-    #[serde(skip)]
-    #[ts(skip)]
-    join: JoinView,
-    #[serde(skip)]
-    #[ts(skip)]
-    lead: String,
-    #[serde(skip)]
-    #[ts(skip)]
-    tail: String,
+    /// How the chosen sentences become paragraphs.
+    pub join: BankJoin,
+    /// Written before the chosen sentences, when any is chosen (a criterion's heading).
+    pub lead: String,
+    /// Written after them (the place for her example).
+    pub tail: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum JoinView {
+/// How the chosen sentences of a group become paragraphs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum BankJoin {
+    /// One paragraph, the sentences one after the other.
     #[default]
     Sentences,
+    /// One paragraph, each on its own line (a list under a heading).
     Lines,
+    /// A paragraph for each (a recommendation, a diagnosis).
     Each,
 }
 
@@ -928,9 +931,9 @@ fn view(g: &Group, ctx: &BankContext<'_>, values: &BTreeMap<&'static str, String
             })
             .collect(),
         join: match g.join {
-            Join::Sentences => JoinView::Sentences,
-            Join::Lines => JoinView::Lines,
-            Join::Each => JoinView::Each,
+            Join::Sentences => BankJoin::Sentences,
+            Join::Lines => BankJoin::Lines,
+            Join::Each => BankJoin::Each,
         },
         lead: render(g.lead, ctx, values),
         tail: render(g.tail, ctx, values),
@@ -991,7 +994,7 @@ fn task_groups(ctx: &BankContext<'_>, values: &BTreeMap<&'static str, String>) -
         hint: "המשפטים נבנים מהציונים שבטבלה. אחרי כל אחד כדאי להוסיף \"במטלה זו...\" עם מה שראית."
             .to_owned(),
         items,
-        join: JoinView::Sentences,
+        join: BankJoin::Sentences,
         lead: String::new(),
         tail: TASK_MARK.to_owned(),
     };
@@ -1071,8 +1074,8 @@ pub fn bank_paragraphs(
             continue;
         }
         match g.join {
-            JoinView::Each => out.extend(chosen.iter().map(|t| (*t).to_owned())),
-            JoinView::Sentences => {
+            BankJoin::Each => out.extend(chosen.iter().map(|t| (*t).to_owned())),
+            BankJoin::Sentences => {
                 let mut text = chosen.join(" ");
                 if !g.lead.is_empty() {
                     text = format!("{} {text}", g.lead);
@@ -1082,7 +1085,7 @@ pub fn bank_paragraphs(
                 }
                 out.push(text);
             }
-            JoinView::Lines => {
+            BankJoin::Lines => {
                 let mut lines: Vec<&str> = Vec::new();
                 if !g.lead.is_empty() {
                     lines.push(&g.lead);
@@ -1470,12 +1473,8 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(path).unwrap_or_default())
                 .unwrap_or_default();
         let ours = bank_groups(&BankContext::default());
-        let shown = |g: &[BankGroup]| -> Vec<(String, Vec<BankItem>)> {
-            g.iter().map(|g| (g.key.clone(), g.items.clone())).collect()
-        };
         assert_eq!(
-            shown(&committed),
-            shown(&ours),
+            committed, ours,
             "run: cargo run -p dv-domain --example bank_json -- apps/desktop/src/web/phraseBank.json"
         );
     }
