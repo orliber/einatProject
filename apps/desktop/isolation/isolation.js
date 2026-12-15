@@ -152,6 +152,8 @@ const ALLOWED = new Set([
   "retention_due",
   "save_scores",
   "save_style_draft",
+  "apply_style_profile",
+  "style_section_preview",
   "save_style_source",
   "score_instruments",
   "score_sheet",

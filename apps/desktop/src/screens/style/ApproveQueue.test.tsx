@@ -1,4 +1,4 @@
-// "לאשר אחד-אחד" on its own: the empty queue (nothing read yet, or all approved), one thing at a
+// "מחכה לאישור שלך" on its own: the empty queue (nothing read yet, or all approved), one thing at a
 // time with the count, editing from the keyboard, a suggestion said yes or no to, a draft with
 // nothing new, what she sees when the core refuses, and nothing pressed while a step runs.
 // Every item is invented.
@@ -15,7 +15,7 @@ import { waitingFor } from "./waiting";
 configure({ asyncUtilTimeout: 5000 });
 
 const overview = (over: Partial<StyleOverview> = {}): StyleOverview => ({
-  sources: [{ id: "s1", title: "דוח בדוי", format: "docx", added_at: 1_790_000_000, words: 900, headings: [], analyzed: true, analysis_demo: false, analysis_items: 2, analysis_inferences: 0 }],
+  sources: [{ id: "s1", title: "דוח בדוי", format: "docx", added_at: 1_790_000_000, words: 900, headings: [], analyzed: true, analysis_demo: false, analysis_items: 2, analysis_inferences: 0, finished: false }],
   active: null, draft: null, versions: [], suggestions: [], enabled: true,
   sections: [{ key: "cognitive", title: "פרופיל קוגניטיבי" }],
   demo_mode: true,
@@ -24,7 +24,7 @@ const overview = (over: Partial<StyleOverview> = {}): StyleOverview => ({
     words_per_sentence: null, sentences_per_paragraph: null, commas_per_sentence: null,
     hedges: null, contrasts: null, first_person: null, fit_recent: null, fit_earlier: null, fit_count: 0, fit_by_month: [],
   },
-  interpretations: [], scored_measures: 0, skeletons: [], omissions: [],
+  interpretations: [], scored_measures: 0, skeletons: [], omissions: [], board: [],
   ...over,
 });
 
@@ -40,18 +40,18 @@ const draft: StyleProfileView = {
 };
 
 const suggestion = (over: Partial<StyleSuggestion> = {}): StyleSuggestion => ({
-  id: "g1", kind: "replace", from: "מפגין", to: "מראה", count: 4, confidence: 80, section: null, ...over,
+  id: "g1", kind: "replace", from: "מפגין", to: "מראה", count: 4, confidence: 80, section: null, of: 5, ...over,
 });
 
 /** The queue as the style page holds it: the overview from the core, and what she already answered. */
-function Page({ running = false, buildDue = false }: { running?: boolean; buildDue?: boolean }) {
+function Page({ running = false }: { running?: boolean }) {
   const o = useQuery({ queryKey: ["style"], queryFn: ipc.styleOverview }).data;
   const [reviewed, setReviewed] = useState<string[]>([]);
   if (!o) return null;
-  return <ApproveQueue o={o} asks={waitingFor(o, reviewed)} onReviewed={(id) => setReviewed((r) => [...r, id])} running={running} buildDue={buildDue} />;
+  return <ApproveQueue o={o} asks={waitingFor(o, reviewed)} onReviewed={(id) => setReviewed((r) => [...r, id])} running={running} />;
 }
 
-async function openQueue(first: StyleOverview, over: Override = () => undefined, props: { running?: boolean; buildDue?: boolean } = {}) {
+async function openQueue(first: StyleOverview, over: Override = () => undefined, props: { running?: boolean } = {}) {
   let current = first;
   const served = await serve(async (cmd, args, core) => {
     const out = await over(cmd, args, core);
@@ -82,25 +82,27 @@ async function openQueue(first: StyleOverview, over: Override = () => undefined,
   return { ...served, app, user, view };
 }
 
-const queue = () => screen.getByRole("region", { name: /לאשר אחד-אחד|הכול מאושר|ללמוד מהדוחות/ });
 
 describe("the approval queue", () => {
-  it("before anything is read: where the learning starts, and nothing to press", async () => {
-    await openQueue(overview({ sources: [] }), undefined, { buildDue: true });
-    expect(await screen.findByRole("heading", { name: "ללמוד מהדוחות" })).toBeInTheDocument();
-    expect(queue()).toHaveTextContent("מומלץ");
-    expect(within(queue()).queryByRole("button")).toBeNull();
+  it("nothing waits: the queue is not on the page at all", async () => {
+    await openQueue(overview({ active: { ...draft, id: "p0", status: "active", version: 3 } }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "מחכה לאישור שלך" })).toBeNull());
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
-  it("all approved: says which version is in use", async () => {
-    await openQueue(overview({ active: { ...draft, id: "p0", status: "active", version: 3 } }));
-    expect(await screen.findByRole("heading", { name: "הכול מאושר" })).toBeInTheDocument();
-    expect(queue()).toHaveTextContent("הפרופיל בשימוש, גרסה 3.");
+  it("a habit of her editing is said with its count, and becomes a rule on her yes", async () => {
+    const habit = suggestion({ id: "habit:drop_closing", kind: "habit", from: "לא לסיים פסקה במשפט מסכם שחוזר על מה שכבר נכתב בה.", to: "", count: 6, of: 7 });
+    const { user, calls } = await openQueue(overview({ suggestions: [habit] }));
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
+    expect(q).toHaveTextContent("מה שאת עושה לטיוטות");
+    expect(q).toHaveTextContent("כך ערכת 6 מתוך 7 פסקאות שנכתבו בשבילך.");
+    await user.click(within(q).getByRole("button", { name: "להשתמש בזה" }));
+    await waitFor(() => expect(calls.some((c) => c.cmd === "accept_style_suggestion")).toBe(true));
   });
 
   it("one thing at a time, with how far she is; passes the accessibility check", async () => {
     const { view } = await openQueue(overview({ draft }));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(q).toHaveTextContent("1 מתוך 2");
     expect(within(q).getByRole("progressbar", { name: "כמה כבר אישרת" })).toHaveAttribute("aria-valuenow", "0");
     expect(within(q).getByText("גוף נסתר וזמן הווה")).toBeInTheDocument();
@@ -110,7 +112,7 @@ describe("the approval queue", () => {
 
   it("editing from the keyboard: Escape leaves the item as it was, Ctrl+Enter saves and uses it", async () => {
     const { user, calls } = await openQueue(overview({ draft }));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     await user.click(within(q).getByRole("button", { name: "לערוך" }));
     let box = within(q).getByRole("textbox", { name: "הנוסח" });
     expect(box).toHaveFocus();
@@ -149,7 +151,7 @@ describe("the approval queue", () => {
   it("while an edit is being saved, Escape does nothing", async () => {
     let release: () => void = () => undefined;
     const { user, calls } = await openQueue(overview({ draft }), (cmd) => (cmd === "save_style_draft" ? new Promise<undefined>((r) => { release = () => r(undefined); }) : undefined));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     await user.click(within(q).getByRole("button", { name: "לערוך" }));
     const box = within(q).getByRole("textbox", { name: "הנוסח" });
     await user.type(box, " תמיד");
@@ -165,16 +167,16 @@ describe("the approval queue", () => {
 
   it("the last item decided puts the profile in use, and she is told", async () => {
     const { user, app } = await openQueue(overview({ draft: { ...draft, profile: { ...draft.profile, items: [draft.profile.items[0] as StyleProfileView["profile"]["items"][number]] } } }));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     await user.click(within(q).getByRole("button", { name: "להשתמש בזה" }));
     await waitFor(() => expect(app.notify).toHaveBeenCalledWith("הפרופיל אושר. מעכשיו Claude כותב בסגנון שלך."));
-    expect(await screen.findByRole("heading", { name: "הכול מאושר" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("region", { name: "מחכה לאישור שלך" })).toBeNull());
   });
 
   it("saying no to every item drops the draft, and she is told", async () => {
     const one = { ...draft, profile: { ...draft.profile, items: [draft.profile.items[0] as StyleProfileView["profile"]["items"][number]] } };
     const { user, app, calls } = await openQueue(overview({ draft: one }));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     await user.click(within(q).getByRole("button", { name: "לא צריך" }));
     await waitFor(() => expect(app.notify).toHaveBeenCalledWith("לא נשאר פריט לשימוש, והטיוטה נמחקה."));
     expect(calls.map((c) => c.cmd)).toContain("discard_style_draft");
@@ -183,7 +185,7 @@ describe("the approval queue", () => {
 
   it("a draft with nothing new asks once, for the whole version", async () => {
     const { user, calls } = await openQueue(overview({ draft, active: { ...draft, id: "p0", status: "active", version: 1 } }));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(q).toHaveTextContent("הפרופיל המעודכן");
     expect(q).toHaveTextContent("2 פריטים, כולם כבר אושרו בגרסה הקודמת.");
     expect(within(q).queryByRole("button", { name: "לערוך" })).toBeNull();
@@ -193,7 +195,7 @@ describe("the approval queue", () => {
 
   it("a word she always changes: said in her terms, added on her yes, gone on her no", async () => {
     const { user, calls, app } = await openQueue(overview({ suggestions: [suggestion(), suggestion({ id: "g2", kind: "opening", from: "בפגישה הראשונה", count: 1 })] }));
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     expect(q).toHaveTextContent("מילה שאת מחליפה");
     expect(q).toHaveTextContent("במקום מפגין את כותבת מראה");
     expect(q).toHaveTextContent("שינית את זה 4 פעמים.");
@@ -214,7 +216,7 @@ describe("the approval queue", () => {
       if (cmd === "accept_style_suggestion") throw { code: "internal", message: "הפריט לא נשמר בפרופיל.", details: [] };
       return undefined;
     });
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     await user.click(within(q).getByRole("button", { name: "להשתמש בזה" }));
     expect(await within(q).findByRole("alert")).toHaveTextContent("הפריט לא נשמר בפרופיל.");
     expect(q).toHaveTextContent("מילה שאת מחליפה");
@@ -223,7 +225,7 @@ describe("the approval queue", () => {
 
   it("while the analysis runs nothing can be decided", async () => {
     await openQueue(overview({ draft }), undefined, { running: true });
-    const q = await screen.findByRole("region", { name: "לאשר אחד-אחד" });
+    const q = await screen.findByRole("region", { name: "מחכה לאישור שלך" });
     for (const name of ["להשתמש בזה", "לערוך", "לא צריך", "להשתמש בכל 2 שנשארו"]) expect(within(q).getByRole("button", { name })).toBeDisabled();
   });
 

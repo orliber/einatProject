@@ -103,6 +103,8 @@ import type { InterpretationView } from "./generated/InterpretationView";
 import type { StyleProfile } from "./generated/StyleProfile";
 import type { StyleProfileView } from "./generated/StyleProfileView";
 import type { StyleSourceView } from "./generated/StyleSourceView";
+import type { StyleSectionPreview } from "./generated/StyleSectionPreview";
+import type { StyleSectionState } from "./generated/StyleSectionState";
 import type { StyleSourceText } from "./generated/StyleSourceText";
 import type { StyleSuggestion } from "./generated/StyleSuggestion";
 
@@ -541,6 +543,10 @@ export const ipc = {
     call("update_interpretation", { id, text, approved, enabled }),
   deleteInterpretation: (id: string) => run("delete_interpretation", { id }),
   saveStyleDraft: (profile: StyleProfile) => call("save_style_draft", { profile }),
+  /** Her change to the profile in use, in use at once (D-234). */
+  applyStyleProfile: (profile: StyleProfile) => call("apply_style_profile", { profile }),
+  /** What a drafting request is told about her style for one section (D-234). Local only. */
+  styleSectionPreview: (sectionKey: string) => call("style_section_preview", { sectionKey }),
   approveStyleDraft: () => call("approve_style_draft"),
   discardStyleDraft: () => run("discard_style_draft"),
   restoreStyleVersion: (id: string) => call("restore_style_version", { id }),
@@ -592,6 +598,8 @@ export type {
   StyleProfile,
   StyleProfileView,
   StyleSourceView,
+  StyleSectionPreview,
+  StyleSectionState,
   StyleSourceText,
   StyleSuggestion,
   UpdateView,

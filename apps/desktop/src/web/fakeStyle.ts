@@ -10,6 +10,8 @@ import type { StyleOverview } from "../ipc/generated/StyleOverview";
 import type { StylePartView } from "../ipc/generated/StylePartView";
 import type { StyleProfile } from "../ipc/generated/StyleProfile";
 import type { StyleProfileView } from "../ipc/generated/StyleProfileView";
+import type { StyleSectionPreview } from "../ipc/generated/StyleSectionPreview";
+import type { StyleSectionState } from "../ipc/generated/StyleSectionState";
 import type { StyleSourceView } from "../ipc/generated/StyleSourceView";
 import type { UiError } from "../ipc/generated/UiError";
 import structure from "../../../../templates/report_structure.json";
@@ -99,6 +101,7 @@ export class FakeStyle {
       headings: s.parts.map((p) => p.heading), analyzed: s.analysis !== null, analysis_demo: s.analysis !== null,
       analysis_items: s.analysis?.length ?? 0,
       analysis_inferences: s.analysis?.filter((i) => i.kind === "inference").length ?? 0,
+      finished: false,
     };
   }
 
@@ -126,6 +129,46 @@ export class FakeStyle {
       fit_recent: has ? 81 : null, fit_earlier: has ? 72 : null, fit_count: has ? 40 : 0,
       fit_by_month: has ? [{ month: "2026-08", average: 68, count: 12 }, { month: "2026-09", average: 74, count: 15 }, { month: "2026-10", average: 81, count: 13 }] : [],
     };
+  }
+
+  /** The board (D-234): how well each section is known. The figures a real vault measures
+   * (rhythm, openings, order) are invented here once three reports hold the section. */
+  private board(active: Version | undefined): StyleSectionState[] {
+    const rows: { key: string; title: string }[] = [{ key: "general", title: "כל הדוח" }, ...SECTIONS.map((s) => ({ key: s.key, title: s.title }))];
+    return rows.map(({ key, title }) => {
+      const scope = key === "general" ? null : key;
+      const reports = scope === null ? this.sources.length : this.sources.filter((s) => s.parts.some((p) => p.section === scope)).length;
+      const items = active?.profile.items.filter((i) => i.enabled && i.section === scope).length ?? 0;
+      const well = reports >= 3;
+      const sample = well && scope !== null;
+      return {
+        key, title, reports, items, waiting: 0,
+        level: well && (scope !== null || items >= 3) ? 2 : reports > 0 || items > 0 ? 1 : 0,
+        fit: scope === null ? (this.sources.length > 0 ? 81 : null) : well ? 78 : null,
+        fit_count: scope === null ? (this.sources.length > 0 ? 40 : 0) : well ? 9 : 0,
+        rhythm: sample ? ["בדרך כלל כ-13 מילים במשפט (בין 8 ל-18).", "בדרך כלל 3 משפטים בפסקה.", "הסתייגות («נראה», «ניכר») בכ-2 מכל 10 משפטים."] : [],
+        openings: sample && scope === "summary" ? ["ילד נעים, אשר מגלה"] : [],
+        closings: [],
+        order: sample && scope === "cognitive" ? ["הכלי שהועבר", "התחום המילולי", "התחום הביצועי", "חוזקות וקשיים"] : [],
+      };
+    });
+  }
+
+  /** The preview's stand-in for what a request is told about her style in one section. */
+  private sectionPreview(key: string): StyleSectionPreview {
+    const active = this.versions.find((v) => v.status === "active");
+    const scope = key === "general" ? null : key;
+    const items = this.enabled ? (active?.profile.items.filter((i) => i.enabled && (i.section === null || i.section === scope)) ?? []) : [];
+    if (items.length === 0) {
+      return { default_style: true, lines: ["סגנון הכתיבה (ברירת מחדל):", "- גוף נסתר וזמן הווה בתיאור הילד.", "- משפטים בהירים, בלי ז'רגון מיותר.", "- קודם החוזקות, ואחריהן הקשיים."] };
+    }
+    const titles: [string, StyleKind[]][] = [["כללי כתיבה:", ["rule"]], ["לא לכתוב:", ["avoid"]], ["ביטויים אופייניים:", ["phrase"]], ["תבניות משפט:", ["template"]], ["איך היא מסיקה:", ["inference", "argument", "integration", "criterion"]], ["דוגמה בדויה:", ["example"]]];
+    const lines = ["פרופיל הסגנון של הפסיכולוגית, כפי שנבנה מהדוחות שלה ונבדק על ידה. כתוב/י בסגנון הזה, בלי להעתיק תוכן."];
+    for (const [title, kinds] of titles) {
+      const list = items.filter((i) => kinds.includes(i.kind));
+      if (list.length > 0) lines.push(title, ...list.map((i) => `- ${i.text}`));
+    }
+    return { default_style: false, lines };
   }
 
   /** The preview's subtests that have a score tag in a saved report. */
@@ -158,6 +201,7 @@ export class FakeStyle {
           scored_measures: this.scored().length,
           skeletons: [],
           omissions: [],
+          board: this.board(active),
         } satisfies StyleOverview;
       }
       case "import_style_source": {
@@ -309,6 +353,15 @@ export class FakeStyle {
         if (items.some((i) => /[[\]<>]/.test(i.text))) fail("refused", "בפריט יש סוגריים מרובעים או משולשים. אפשר לכתוב \"הילד\" או את התפקיד במילים.");
         return this.add("draft", { ...profile, items });
       }
+      case "apply_style_profile": {
+        if (this.versions.some((v) => v.status === "draft")) fail("refused", "יש טיוטת פרופיל שמחכה לאישור שלך. אחרי שתאשרי או תמחקי אותה אפשר לשנות כאן.");
+        const profile = a.profile as StyleProfile;
+        const items = profile.items.map((i) => (i.id ? i : { ...i, id: newId("item"), origin: "manual" as const }));
+        if (items.some((i) => /[[\]<>]/.test(i.text))) fail("refused", "בפריט יש סוגריים מרובעים או משולשים. אפשר לכתוב \"הילד\" או את התפקיד במילים.");
+        return this.add("active", { ...profile, items });
+      }
+      case "style_section_preview":
+        return this.sectionPreview(String(a.sectionKey));
       case "approve_style_draft": {
         const d = this.versions.find((v) => v.status === "draft") ?? fail("not_found", "אין טיוטה לאישור.");
         return this.add("active", d.profile);

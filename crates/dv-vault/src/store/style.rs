@@ -61,6 +61,28 @@ impl Vault {
         Ok(id)
     }
 
+    /// Create or replace a past report under an id the caller chose (a report finished in
+    /// the program is kept under a keyed hash of its case, D-232), newest again when replaced.
+    pub fn put_style_source(&mut self, id: &str, json: &str) -> Result<(), VaultError> {
+        let sealed = seal_str(
+            &self.keys.settings,
+            &aad("style_sources", "data", id, ""),
+            json,
+        )?;
+        let known = self.main.execute(
+            "UPDATE style_sources SET data_enc = ?1, created_at = ?2 WHERE id = ?3",
+            params![sealed, now(), id],
+        )?;
+        if known == 0 {
+            self.main.execute(
+                "INSERT INTO style_sources (id, created_at, data_enc) VALUES (?1, ?2, ?3)",
+                params![id, now(), sealed],
+            )?;
+            self.record(AuditEvent::StyleSourceAdded, None, &serde_json::json!({}))?;
+        }
+        Ok(())
+    }
+
     /// Every past report, oldest first.
     pub fn style_sources(&self) -> Result<Vec<StoredStyleSource>, VaultError> {
         let mut stmt = self.main.prepare(

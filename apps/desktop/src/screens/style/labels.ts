@@ -42,6 +42,7 @@ export const SUGGESTION_TAG: Record<StyleSuggestion["kind"], string> = {
   opening: "איך את פותחת סעיף",
   closing: "איך את מסיימת סעיף",
   formula: "משפט שחוזר אצלך",
+  habit: "מה שאת עושה לטיוטות",
 };
 export const KINDS: StyleKind[] = ["rule", "phrase", "avoid", "template", "inference", "argument", "integration", "criterion", "example"];
 export const RECOMMENDED = 3;

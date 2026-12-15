@@ -118,6 +118,8 @@ pub struct StyleSourceView {
     pub analysis_items: u32,
     /// Of them, chains from a finding to a conclusion (D-100).
     pub analysis_inferences: u32,
+    /// A report she finished in the program, kept by itself when she exported it (D-232).
+    pub finished: bool,
 }
 
 /// One of her past reports as the vault keeps it, to read (D-212): the parts she kept, each
@@ -181,6 +183,9 @@ pub enum StyleSuggestionKind {
     Closing,
     /// In her past reports: a sentence she writes the same way in several of them (K4).
     Formula,
+    /// In her edits: what she does to the shape of a paragraph (deletes the closing sentence,
+    /// cuts, splits long sentences). «from» is the writing rule it would become (D-233).
+    Habit,
 }
 
 /// Something learned on her computer, waiting for her yes. Nothing of it is sent until then.
@@ -199,6 +204,9 @@ pub struct StyleSuggestion {
     pub confidence: u32,
     /// A template section key, or `None` for the whole report.
     pub section: Option<String>,
+    /// Out of how many: the paragraphs of the AI where she could have made the change
+    /// (edits and habits). 0 when it is not counted that way.
+    pub of: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -206,6 +214,48 @@ pub struct StyleSuggestion {
 pub struct StyleSectionLabel {
     pub key: String,
     pub title: String,
+}
+
+/// How well the program knows one section of her report (D-234): what it has to go on, what
+/// it uses, and how close the drafts come. `key` is a template section key, or
+/// [`dv_style::GENERAL`] for what holds across the whole report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StyleSectionState {
+    pub key: String,
+    pub title: String,
+    /// Her reports that hold this section (all of them, for the whole report).
+    pub reports: u32,
+    /// Items of the profile in use for it.
+    pub items: u32,
+    /// Things learned about it that wait for her yes.
+    pub waiting: u32,
+    /// 0: nothing yet. 1: a beginning. 2: known well (three of her reports hold it; for the
+    /// whole report, also three items in use).
+    pub level: u8,
+    /// How close the AI's paragraphs in this section were to her writing, 0 to 100, and how
+    /// many paragraphs that is from. `None` before the first.
+    pub fit: Option<u32>,
+    pub fit_count: u32,
+    /// Her usual figures in this section, in words, as the AI is told them. Empty: too few
+    /// paragraphs yet.
+    pub rhythm: Vec<String>,
+    /// How she usually opens and closes it, each with the number of reports.
+    pub openings: Vec<String>,
+    pub closings: Vec<String>,
+    /// The order of its topics, when one was learned (the first age band found).
+    pub order: Vec<String>,
+}
+
+/// Exactly what a drafting request is told about her style for one section (D-234), to read
+/// on her computer. Nothing is sent by asking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StyleSectionPreview {
+    /// The lines, in order.
+    pub lines: Vec<String>,
+    /// Her profile is off or empty for this section: these are the program's default rules.
+    pub default_style: bool,
 }
 
 /// What the program measured in her writing, numbers only (D-052): the screen "what the
@@ -295,6 +345,8 @@ pub struct StyleOverview {
     pub skeletons: Vec<SkeletonView>,
     /// What she leaves out beside scores, so the scores material leaves it out too (K12).
     pub omissions: Vec<String>,
+    /// The whole report first, then every section: how well each is known (D-234).
+    pub board: Vec<StyleSectionState>,
 }
 
 /// The learned order of one section, for the screen.
@@ -378,6 +430,10 @@ struct StoredSource {
     parts: Vec<StoredPart>,
     #[serde(default)]
     analysis: Option<StoredAnalysis>,
+    /// A report she finished in the program (D-232), kept from her own approved paragraphs
+    /// when she exported it; not a file she uploaded.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    finished: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -494,6 +550,14 @@ fn note_decisions(previous: &StyleProfile, profile: &mut StyleProfile, stored: &
             }
         }
     }
+    // What she brought back (an undone removal) is no longer "removed": the next build may
+    // offer it again.
+    stored.removed.retain(|r| {
+        !profile
+            .items
+            .iter()
+            .any(|i| i.kind == r.kind && i.section == r.section && i.text == r.text)
+    });
     let extra = stored.removed.len().saturating_sub(MAX_REMOVED);
     stored.removed.drain(..extra);
     // An item no longer in the profile has no earlier wording to keep.
@@ -516,6 +580,9 @@ pub(crate) struct LocalStyle {
     /// The same figures by month ("2026-10" → (sum, count)), the latest [`MONTHS_KEPT`] (ST12).
     #[serde(default)]
     fit_months: BTreeMap<String, (u32, u32)>,
+    /// The same figures by section (section key → (sum, count)), for the board (D-234).
+    #[serde(default)]
+    fit_sections: BTreeMap<String, (u32, u32)>,
     /// Her usual name for terms that have several, from her past reports (ST10).
     #[serde(default)]
     terms: BTreeMap<String, String>,
@@ -567,6 +634,12 @@ impl LocalStyle {
             while self.fit_months.len() > MONTHS_KEPT {
                 self.fit_months.pop_first();
             }
+            let e = self
+                .fit_sections
+                .entry(section.to_owned())
+                .or_insert((0, 0));
+            e.0 = e.0.saturating_add(f.min(100));
+            e.1 = e.1.saturating_add(1);
             self.draft_fit.push(u8::try_from(f.min(100)).unwrap_or(100));
             if self.draft_fit.len() > FIT_KEPT {
                 let extra = self.draft_fit.len() - FIT_KEPT;
@@ -1251,8 +1324,20 @@ fn focus(
 }
 
 /// A warning for a drafted paragraph that repeats a past report word for word.
-pub(crate) fn overlap_warning(v: &Vault, texts: &[&str]) -> Result<Vec<Option<String>>, CoreError> {
-    let rows = v.style_sources()?;
+///
+/// `case_id`: the case the paragraphs belong to. The report she finished for this very case
+/// (D-232) is not "a past report" for it, and is left out.
+pub(crate) fn overlap_warning(
+    v: &Vault,
+    case_id: &str,
+    texts: &[&str],
+) -> Result<Vec<Option<String>>, CoreError> {
+    let own = final_source_id(v, case_id);
+    let rows: Vec<_> = v
+        .style_sources()?
+        .into_iter()
+        .filter(|r| r.id != own)
+        .collect();
     let sources: Vec<StoredSource> = rows
         .iter()
         .map(|s| parse(&s.json))
@@ -1288,8 +1373,12 @@ pub(crate) struct CopyCheck {
 }
 
 impl CopyCheck {
-    pub(crate) fn load(v: &Vault) -> Result<Option<Self>, CoreError> {
-        let rows = v.style_sources()?;
+    /// For the paragraphs of `case_id`: the report she finished for this very case (D-232)
+    /// is not another child's report, and is left out.
+    pub(crate) fn load(v: &Vault, case_id: &str) -> Result<Option<Self>, CoreError> {
+        let own = final_source_id(v, case_id);
+        let mut rows = v.style_sources()?;
+        rows.retain(|r| r.id != own);
         if rows.is_empty() {
             return Ok(None);
         }
@@ -1351,6 +1440,36 @@ fn final_key(v: &Vault, case_id: &str) -> String {
     v.token_hmac(&format!("final|{case_id}"))
 }
 
+/// The id a finished report is kept under among her reports (D-232): from the same keyed
+/// hash, so the list of her reports does not name the case either.
+pub(crate) fn final_source_id(v: &Vault, case_id: &str) -> String {
+    let key = final_key(v, case_id);
+    format!("final-{}", key.get(..32).unwrap_or(&key))
+}
+
+/// Every tag of a case's text by its role only (`[אח_2]` → `[אח_1]`), as her reports are kept.
+pub(super) fn tags_to_roles(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        let (before, from) = rest.split_at(open);
+        out.push_str(before);
+        match from.find(']') {
+            Some(close) if !from.get(1..close).unwrap_or_default().contains('[') => {
+                let (tag, after) = from.split_at(close + 1);
+                out.push_str(&role_only(tag));
+                rest = after;
+            }
+            _ => {
+                out.push('[');
+                rest = from.get(1..).unwrap_or_default();
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Her learned style as one case view reads it: the sealed document opened and parsed once,
 /// for every section of the view (PERF-5), not once per section.
 pub(crate) struct LoadedStyle {
@@ -1407,10 +1526,13 @@ pub(crate) fn style_note(
 /// Re-learn from her past reports: the model's report half and the recurring phrases.
 fn fit_reports(local: &mut LocalStyle, sources: &[StoredSource], children: &[usize]) {
     // The newest report counts in full; each earlier one a little less (ST5).
-    let n = sources.len();
+    // A report she finished in the program already taught the model its figures when she
+    // exported it (`observe_final`): here it is read only for what recurs (D-232).
+    let uploaded: Vec<&StoredSource> = sources.iter().filter(|s| !s.finished).collect();
+    let n = uploaded.len();
     local
         .model
-        .fit_reports_weighted(sources.iter().enumerate().flat_map(|(i, s)| {
+        .fit_reports_weighted(uploaded.iter().enumerate().flat_map(|(i, s)| {
             let w = dv_style::report_weight(n - 1 - i);
             s.parts
                 .iter()
@@ -1465,6 +1587,101 @@ fn report_band(s: &StoredSource) -> Option<dv_style::AgeBand> {
     .filter(|(n, _)| *n > 0)
     .max_by_key(|(n, _)| *n)
     .map(|(_, band)| band)
+}
+
+/// The first row of the board: what holds across the whole report.
+const BOARD_GENERAL: &str = "כל הדוח";
+/// Reports and items from which a section counts as known well.
+const KNOWN_WELL: u32 = 3;
+
+/// The board (D-234): for the whole report and for every section, what the program has to go
+/// on and what it uses. Counts and her own learned lines only; all of it is already in the
+/// overview's other parts, gathered here by section.
+fn board(
+    labels: &[(String, String)],
+    source_sections: &[Vec<Option<String>>],
+    active: Option<&StyleProfileView>,
+    suggestions: &[StyleSuggestion],
+    local: &LocalStyle,
+) -> Vec<StyleSectionState> {
+    let general = dv_style::GENERAL;
+    labels
+        .iter()
+        .map(|(key, title)| {
+            let scope = (key != general).then_some(key.as_str());
+            let reports = count(match scope {
+                None => source_sections.len(),
+                Some(k) => source_sections
+                    .iter()
+                    .filter(|parts| parts.iter().any(|p| p.as_deref() == Some(k)))
+                    .count(),
+            });
+            let items = count(active.map_or(0, |a| {
+                a.profile
+                    .items
+                    .iter()
+                    .filter(|i| i.enabled && i.section.as_deref() == scope)
+                    .count()
+            }));
+            let waiting = count(
+                suggestions
+                    .iter()
+                    .filter(|s| s.section.as_deref() == scope)
+                    .count(),
+            );
+            let (fit, fit_count) = match scope {
+                None => {
+                    let l = local.learned();
+                    (l.fit_recent, l.fit_count)
+                }
+                Some(k) => match local.fit_sections.get(k) {
+                    Some((sum, n)) if *n > 0 => {
+                        (Some((f64::from(*sum) / f64::from(*n)).round() as u32), *n)
+                    }
+                    _ => (None, 0),
+                },
+            };
+            let shapes = |place: dv_style::Place| -> Vec<String> {
+                local
+                    .shapes
+                    .iter()
+                    .filter(|s| s.place == place && Some(s.section.as_str()) == scope)
+                    .map(|s| s.text.clone())
+                    .collect()
+            };
+            let order = scope
+                .and_then(|k| local.skeletons.iter().find(|s| s.section == k))
+                .map(|s| s.topics.iter().map(|t| t.label.clone()).collect())
+                .unwrap_or_default();
+            // The card opens with a heading for the AI; the board shows her figures only.
+            let rhythm = scope
+                .and_then(|k| local.model.rhythm_card(k))
+                .map(|c| c.lines().skip(1).map(str::to_owned).collect())
+                .unwrap_or_default();
+            // A section is known from her reports themselves (its order, its openings, its
+            // rhythm, her phrases); the whole report also needs a profile to speak of.
+            let well = reports >= KNOWN_WELL && (scope.is_some() || items >= KNOWN_WELL);
+            let level = if well {
+                2
+            } else {
+                u8::from(reports > 0 || items > 0)
+            };
+            StyleSectionState {
+                key: key.clone(),
+                title: title.clone(),
+                reports,
+                items,
+                waiting,
+                level,
+                fit,
+                fit_count,
+                rhythm,
+                openings: shapes(dv_style::Place::Opening),
+                closings: shapes(dv_style::Place::Closing),
+                order,
+            }
+        })
+        .collect()
 }
 
 /// The empty place a tag of a past report becomes in her fixed wording (K4): a score, or a
@@ -1591,6 +1808,18 @@ impl Core {
             .collect()
     }
 
+    /// Her reports as a case reads them: without the report she finished for this very case
+    /// (D-232), which is not "a past report" beside its own paragraphs.
+    fn stored_sources_for(
+        &mut self,
+        case_id: &str,
+    ) -> Result<Vec<(String, i64, StoredSource)>, CoreError> {
+        let own = final_source_id(self.vault_ref()?, case_id);
+        let mut sources = self.stored_sources()?;
+        sources.retain(|(id, _, _)| *id != own);
+        Ok(sources)
+    }
+
     fn profile_view(p: dv_vault::StoredStyleProfile) -> Result<StyleProfileView, CoreError> {
         let stored: StoredProfile = parse(&p.json)?;
         Ok(StyleProfileView {
@@ -1637,7 +1866,7 @@ impl Core {
     ) -> Result<Option<SimilarParagraph>, CoreError> {
         let draft = find_draft(self.vault_ref()?, case_id, draft_id)?
             .ok_or_else(|| CoreError::NotFound("הפסקה".into()))?;
-        let sources = self.stored_sources()?;
+        let sources = self.stored_sources_for(case_id)?;
         let mut docs: Vec<(Option<&str>, &str)> = Vec::new();
         let mut from: Vec<(&str, Option<&str>)> = Vec::new();
         for (_, _, s) in &sources {
@@ -1727,7 +1956,12 @@ impl Core {
 
     /// Room for one more past report.
     pub(crate) fn style_room(&mut self) -> Result<(), CoreError> {
-        if self.vault_ref()?.style_sources()?.len() >= MAX_SOURCES {
+        let uploaded = self
+            .stored_sources()?
+            .iter()
+            .filter(|(_, _, s)| !s.finished)
+            .count();
+        if uploaded >= MAX_SOURCES {
             return Err(CoreError::Refused(format!(
                 "אפשר לשמור עד {MAX_SOURCES} דוחות. כדאי למחוק דוח ישן לפני שמוסיפים חדש."
             )));
@@ -1819,6 +2053,7 @@ impl Core {
             format: staged.format,
             parts,
             analysis: None,
+            finished: false,
         };
         let id = self.vault_mut()?.save_style_source(None, &json(&stored)?)?;
         let mut names = past_names(self.vault_ref()?)?;
@@ -1888,6 +2123,7 @@ impl Core {
                         .count(),
                 )
             }),
+            finished: s.finished,
         }
     }
 
@@ -1917,6 +2153,11 @@ impl Core {
         let scored_measures = interpret::scored_measures(
             &stored.iter().map(|(_, _, s)| s.clone()).collect::<Vec<_>>(),
         );
+        // Which sections each report holds, for the board.
+        let stored_parts: Vec<Vec<Option<String>>> = stored
+            .iter()
+            .map(|(_, _, s)| s.parts.iter().map(|p| p.section.clone()).collect())
+            .collect();
         let sources = stored
             .into_iter()
             .map(|(id, at, s)| Self::source_view(id, at, &s))
@@ -1947,7 +2188,24 @@ impl Core {
         }
         let local = local_style(v)?;
         let suggestions = suggestions(&learning, &local, active.as_ref());
+        let labels: Vec<(String, String)> =
+            std::iter::once((dv_style::GENERAL.to_owned(), BOARD_GENERAL.to_owned()))
+                .chain(
+                    structure
+                        .sections()
+                        .filter(|s| s.key != "signature")
+                        .map(|s| (s.key.clone(), s.title.clone())),
+                )
+                .collect();
+        let board = board(
+            &labels,
+            &stored_parts,
+            active.as_ref(),
+            &suggestions,
+            &local,
+        );
         Ok(StyleOverview {
+            board,
             sources,
             active,
             draft,
@@ -1985,6 +2243,62 @@ impl Core {
                 .collect(),
             omissions: omissions(local.habits),
         })
+    }
+
+    /// What a drafting request is told about her style for `section_key` (or
+    /// [`dv_style::GENERAL`]: only what holds across the whole report), word for word, to
+    /// read on her computer (D-234). The items that fit a case best are chosen per request;
+    /// here they are chosen without a case, so a long list may show other items of hers.
+    pub fn style_section_preview(
+        &mut self,
+        section_key: &str,
+    ) -> Result<StyleSectionPreview, CoreError> {
+        let source = style_source(self.vault_ref()?)?;
+        let text = match &source {
+            Some(src) => self.with_style_ctx(|ctx, _| Ok(src.render(ctx, section_key, "", &[])))?,
+            None => None,
+        };
+        let default_style = text.is_none();
+        let text = text.unwrap_or_else(|| dv_ai::prompts::DEFAULT_STYLE.to_owned());
+        Ok(StyleSectionPreview {
+            lines: text
+                .lines()
+                .map(str::trim_end)
+                .filter(|l| !l.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            default_style,
+        })
+    }
+
+    /// Her change to the profile in use, in use at once (D-234): a switch, a wording, a
+    /// deletion or an item of her own, checked like any draft and stored as a new version, so
+    /// an earlier one can always be brought back. While a built draft waits for her, the
+    /// profile is changed there and not here.
+    pub fn apply_style_profile(
+        &mut self,
+        profile: StyleProfile,
+    ) -> Result<StyleProfileView, CoreError> {
+        let waiting = self
+            .vault_ref()?
+            .style_profiles()?
+            .iter()
+            .any(|p| p.status == "draft");
+        if waiting {
+            return Err(CoreError::Refused(
+                "יש טיוטת פרופיל שמחכה לאישור שלך. אחרי שתאשרי או תמחקי אותה אפשר לשנות כאן."
+                    .to_owned(),
+            ));
+        }
+        self.save_style_draft(profile)?;
+        match self.approve_style_draft() {
+            Ok(view) => Ok(view),
+            Err(e) => {
+                // Nothing half done is left behind for the queue to ask about.
+                let _ = self.discard_style_draft();
+                Err(e)
+            }
+        }
     }
 
     /// Use the approved profile in drafting requests, or go back to the default style.
@@ -2218,6 +2532,7 @@ mod unit {
                 text: text.to_owned(),
             }],
             analysis: None,
+            finished: false,
         };
         let wording = "המבחן הוא מבחן אינטליגנציה לילדים בגילאי הגן";
         let sources: Vec<StoredSource> = (0..3)

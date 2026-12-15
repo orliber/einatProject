@@ -244,7 +244,7 @@ impl Core {
         case_id: &str,
         section_key: &str,
     ) -> Result<SectionLibrary, CoreError> {
-        let sources = self.stored_sources()?;
+        let sources = self.stored_sources_for(case_id)?;
         if sources.is_empty() {
             return Ok(SectionLibrary::default());
         }

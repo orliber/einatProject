@@ -124,8 +124,8 @@ pub use style::{
     FitMonth, InterpretationResult, InterpretationView, LibraryLine, OwnSectionHelp,
     SectionLibrary, SimilarParagraph, SimilarReport, SkeletonView, StyleAnalysisResult,
     StyleImportPreview, StyleOverview, StylePartView, StyleProfileView, StyleSectionLabel,
-    StyleSourcePart, StyleSourceText, StyleSourceView, StyleSuggestion, StyleSuggestionKind,
-    StyleVersionView,
+    StyleSectionPreview, StyleSectionState, StyleSourcePart, StyleSourceText, StyleSourceView,
+    StyleSuggestion, StyleSuggestionKind, StyleVersionView,
 };
 pub use system_check::{
     CheckLine, CheckState, ExportPlace, SystemCheck, SystemCheckJob, SystemCheckResult,

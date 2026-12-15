@@ -19,7 +19,10 @@ export function Reports(props: {
   /** D-212: the report opened to read. */
   const [reading, setReading] = useState<StyleSourceView | null>(null);
   const last = Math.max(...o.sources.map((s) => s.added_at));
-  const notRead = o.sources.filter((s) => !s.analyzed).length;
+  // A report finished in the program is learned from on her computer; the AI reads it only
+  // when she asks (D-232), so it is not counted as waiting.
+  const notRead = o.sources.filter((s) => !s.analyzed && !s.finished).length;
+  const finished = o.sources.filter((s) => s.finished).length;
   return (
     <section className="card style-reports" aria-labelledby="style-sources">
       <div className="style-reports-row">
@@ -27,6 +30,7 @@ export function Reports(props: {
         <span className="muted grow">
           {o.sources.length === 1 ? "דוח אחד" : `${o.sources.length} דוחות`}, האחרון נוסף {sinceLabel(last)}.
           {notRead > 0 && ` ${notRead === 1 ? "אחד עוד לא נותח" : `${notRead} עוד לא נותחו`}.`}
+          {finished > 0 && ` ${finished === 1 ? "אחד מהם סיימת" : `${finished} מהם סיימת`} בתוכנה, והוא נוסף לבד.`}
           {" "}נשמר רק הטקסט אחרי הסתרה, לא הקובץ.
         </span>
         <div className="style-reports-actions">
@@ -41,7 +45,7 @@ export function Reports(props: {
         <ul id="style-source-list" className="style-sources">
           {o.sources.map((s) => (
             <li key={s.id} className="style-source">
-              <span className="fmt">{s.format.toUpperCase()}</span>
+              <span className="fmt">{s.finished ? "מהתוכנה" : s.format.toUpperCase()}</span>
               <div className="stack grow" style={{ gap: 4 }}>
                 <button type="button" className="link-btn style-source-open" title="לפתוח את הדוח לקריאה" onClick={() => setReading(s)}><strong>{s.title}</strong></button>
                 <span className="muted small">
@@ -57,7 +61,9 @@ export function Reports(props: {
                       {s.analysis_inferences > 0 && <span className="chip chip-ok">{s.analysis_inferences === 1 ? "כלל הסקה אחד" : `${s.analysis_inferences} כללי הסקה`}</span>}
                     </span>
                   )
-                : <span className="chip chip-warn">עוד לא נותח</span>}
+                : s.finished
+                  ? <span className="chip chip-sand" title="הביטויים, המשפטים הקבועים וסדר הנושאים שלו כבר נלמדו במחשב שלך. ניתוח בעזרת ה-AI רק כשתבקשי.">נלמד במחשב שלך</span>
+                  : <span className="chip chip-warn">עוד לא נותח</span>}
               <button type="button" className="btn btn-small" onClick={() => setReading(s)}>לקריאה</button>
               <button type="button" className="btn btn-small btn-danger-quiet" onClick={() => props.onDelete(s)}>מחיקה</button>
             </li>

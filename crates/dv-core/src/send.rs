@@ -387,7 +387,7 @@ impl Core {
         }
         // D-043: a paragraph that repeats a past report word for word.
         let texts: Vec<&str> = reply.paragraphs.iter().map(|p| p.text.as_str()).collect();
-        let overlaps = style::overlap_warning(v, &texts)?;
+        let overlaps = style::overlap_warning(v, &case_id, &texts)?;
         let interpretations = style::InterpretationCheck::new(v, &sheets)?;
         for ((p, w), notes) in reply.paragraphs.iter_mut().zip(overlaps).zip(&mut found) {
             notes.extend(

@@ -190,12 +190,22 @@ test("a style report is read and learned by itself after one upload", async ({ p
     const review = page.getByRole("dialog", { name: /לפני שליחה/ });
     if (await review.isVisible({ timeout: 5000 }).catch(() => false)) await review.getByRole("button", { name: /שליחה/ }).click();
   }
-  await expect(page.getByText(/הפרופיל בשימוש, גרסה 1/)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("region", { name: "לאשר אחד-אחד" })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "המסלול" })).toBeVisible();
+  const summary = page.getByRole("region", { name: "איפה הדברים עומדים" });
+  await expect(summary.getByRole("status")).toContainText("הכול מעודכן", { timeout: 20_000 });
+  await expect(page.getByRole("region", { name: "מחכה לאישור שלך" })).toHaveCount(0);
   await expectAccessible(page);
-  await page.getByRole("button", { name: /איך את כותבת/ }).click();
-  await expect(page.getByRole("region", { name: "איך את כותבת" })).toBeVisible();
+  // D-234: her report section by section; a switch on an item saves at once.
+  const sections = page.getByRole("navigation", { name: "הדוח שלך, סעיף אחר סעיף" });
+  await expect(sections.getByRole("button", { name: /כל הדוח/ })).toHaveAttribute("aria-current", "true");
+  const general = page.getByRole("region", { name: "מה נכון לכל הדוח" });
+  const use = general.getByRole("switch", { name: "בשימוש" }).first();
+  await expect(use).toHaveAttribute("aria-checked", "true");
+  await use.click();
+  await expect(general.getByRole("switch", { name: "בשימוש" }).first()).toHaveAttribute("aria-checked", "false");
+  await sections.getByRole("button", { name: /סיכום/ }).click();
+  const section = page.getByRole("region", { name: "סיכום" });
+  await section.getByRole("button", { name: /מקבל על הסגנון שלך בסעיף הזה/ }).click();
+  await expect(section.getByRole("region", { name: /מקבל על הסגנון שלך/ })).toContainText("פרופיל הסגנון");
   await expectAccessible(page);
 });
 

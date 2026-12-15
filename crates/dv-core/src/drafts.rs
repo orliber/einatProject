@@ -138,7 +138,7 @@ impl Core {
             .flatten()
             .any(|d| d.author == Author::User && d.text_tagged.split_whitespace().count() >= 20)
         {
-            style::CopyCheck::load(v)?
+            style::CopyCheck::load(v, case_id)?
         } else {
             None
         };

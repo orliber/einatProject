@@ -101,6 +101,9 @@ pub struct EditModel {
     pub dismissed_phrases: Vec<String>,
     #[serde(default)]
     pub fit: Fit,
+    /// What she does to the shape of a paragraph (D-233). Numbers only.
+    #[serde(default, skip_serializing_if = "crate::habits::Habits::is_empty")]
+    pub habits: crate::habits::Habits,
 }
 
 /// A change that is ready to show her.
@@ -281,6 +284,7 @@ impl EditModel {
     /// She edited the AI's paragraph in `section` from `before` to `after`.
     pub fn observe_edit(&mut self, section: &str, before: &str, after: &str) {
         let (found, kept) = changes(before, after);
+        self.habits.observe_edit(before, after);
         // Every phrase already known that this paragraph held was exposed once more.
         self.expose(before);
         for (from, to) in found {
@@ -312,6 +316,7 @@ impl EditModel {
     /// She approved the AI's paragraph as it was: every learned phrase in it was accepted.
     pub fn observe_approval(&mut self, before: &str) {
         self.expose(before);
+        self.habits.observe_approval(before);
         self.record_fit(1.0);
     }
 

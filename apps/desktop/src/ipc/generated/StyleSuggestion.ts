@@ -21,4 +21,9 @@ confidence: number,
 /**
  * A template section key, or `None` for the whole report.
  */
-section: string | null, };
+section: string | null, 
+/**
+ * Out of how many: the paragraphs of the AI where she could have made the change
+ * (edits and habits). 0 when it is not counted that way.
+ */
+of: number, };

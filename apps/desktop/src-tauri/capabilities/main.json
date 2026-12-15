@@ -157,6 +157,8 @@
     "allow-update-interpretation",
     "allow-delete-interpretation",
     "allow-save-style-draft",
+    "allow-apply-style-profile",
+    "allow-style-section-preview",
     "allow-approve-style-draft",
     "allow-discard-style-draft",
     "allow-restore-style-version",

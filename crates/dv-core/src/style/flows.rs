@@ -630,6 +630,7 @@ fn a_paragraph_whose_sentences_are_unlike_hers_gets_a_gentle_note() {
             text,
         }],
         analysis: None,
+        finished: false,
     };
     let mut empty = super::LocalStyle::default();
     super::fit_reports(&mut empty, &[], &[]);
@@ -940,6 +941,7 @@ fn the_closeness_figure_comes_with_its_reasons_and_what_to_ask() {
                 text,
             }],
             analysis: None,
+            finished: false,
         }],
         &[0],
     );
@@ -1904,6 +1906,7 @@ fn her_paragraphs(section: &str) -> super::StoredSource {
             text,
         }],
         analysis: None,
+        finished: false,
     }
 }
 
@@ -2135,4 +2138,325 @@ fn a_paragraph_pasted_from_another_childs_report_gets_a_note() {
     assert!(copied("appearance"));
     assert!(!copied("emotional"));
     assert!(!copied("dsm"));
+}
+
+// ------------------------------------------------------------ D-232, D-233, D-234
+
+/// Her own approved paragraphs of a case, long enough to be kept as a finished report.
+fn finish_report(core: &mut Core, case_id: &str) {
+    let hers = [
+        ("appearance", "[ילד_1] הגיע למפגש עם [אם_1] ונפרד ממנה בקלות. במהלך המפגש ניכר כי הוא מגיב היטב לתיווך של המבוגר, וחוזר למשימה אחרי הפסקה קצרה. בשיח עימי שיתף בתחומי העניין שלו ושמר על קשר עין."),
+        ("summary", "לסיכום, [ילד_1] הוא ילד סקרן, ובמפגש 2 נראה רגוע יותר. הוא וחברותי, אשר מגלה יכולות טובות בתחום המילולי. עם זאת, ניכרים קשיים בוויסות ובמעברים בין משימות. נראה כי תיווך של מבוגר מסייע לו להתארגן ולהשלים את המשימה."),
+        ("recommendations", "מומלץ על המשך מעקב התפתחותי. מומלץ על הדרכת הורים לצורך בניית שגרה ברורה בבית. מומלץ על שילוב בקבוצה חברתית קטנה בליווי איש מקצוע."),
+    ];
+    let v = core.vault.as_mut().unwrap();
+    for (section, text) in hers {
+        let d = v
+            .add_draft(case_id, section, text, Author::User, &[])
+            .unwrap();
+        v.set_draft_status(case_id, &d.id, dv_domain::DraftStatus::Approved)
+            .unwrap();
+    }
+    // What the AI wrote and she approved as it was is not her writing.
+    let d = v
+        .add_draft(
+            case_id,
+            "appearance",
+            "המודל כתב את הפסקה הזאת והיא אושרה כפי שהיא בלי שום שינוי.",
+            Author::Ai,
+            &[],
+        )
+        .unwrap();
+    v.set_draft_status(case_id, &d.id, dv_domain::DraftStatus::Approved)
+        .unwrap();
+    core.try_learn_from_final(case_id).unwrap();
+}
+
+/// D-232: a report finished in the program joins her reports, neutralized, once per case.
+#[test]
+fn a_finished_report_joins_her_reports_neutralized_and_once() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    core.try_learn_from_final(&case_id).unwrap();
+    let o = core.style_overview().unwrap();
+    assert_eq!(o.sources.len(), 1, "exported twice, kept once");
+    let source = &o.sources[0];
+    assert!(source.finished && !source.analyzed);
+    assert!(
+        !source.id.contains(&case_id),
+        "the id does not name the case"
+    );
+    let text = core.style_source_text(&source.id).unwrap();
+    let all: String = text
+        .parts
+        .iter()
+        .map(|p| p.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(all.contains("[ילד] הגיע למפגש"), "{all}");
+    assert!(!all.contains("_1]") && !all.contains("אלון"), "{all}");
+    assert!(all.contains("ובמפגש [מספר]"), "numbers are masked: {all}");
+    assert!(!all.contains("המודל כתב"), "the AI's paragraph is left out");
+    no_secrets(&all, "finished report");
+    assert_eq!(text.parts.len(), 3);
+    // The board counts it for the sections it holds.
+    let row = |key: &str| o.board.iter().find(|b| b.key == key).unwrap().reports;
+    assert_eq!(
+        (row("general"), row("summary"), row("cognitive")),
+        (1, 1, 0)
+    );
+}
+
+/// D-232: the case's own finished report is not "a past report" for its own paragraphs, and
+/// it is for another case's.
+#[test]
+fn a_finished_report_warns_another_case_and_not_its_own() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    let copied = "מומלץ על הדרכת הורים לצורך בניית שגרה ברורה בבית.";
+    let v = core.vault_ref().unwrap();
+    let own = super::overlap_warning(v, &case_id, &[copied]).unwrap();
+    assert_eq!(own, vec![None]);
+    let other = super::overlap_warning(v, "another-case", &[copied]).unwrap();
+    assert!(other[0].as_deref().is_some_and(|w| w.contains("דוח ישן")));
+    assert!(core.stored_sources_for(&case_id).unwrap().is_empty());
+}
+
+/// D-232: too little of her own writing is not kept, and erasing the case removes its copy.
+#[test]
+fn a_finished_report_goes_with_its_case_and_needs_her_own_writing() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    let v = core.vault.as_mut().unwrap();
+    let d = v
+        .add_draft(&case_id, "summary", "פסקה קצרה שלה.", Author::User, &[])
+        .unwrap();
+    v.set_draft_status(&case_id, &d.id, dv_domain::DraftStatus::Approved)
+        .unwrap();
+    core.try_learn_from_final(&case_id).unwrap();
+    assert!(core.style_overview().unwrap().sources.is_empty());
+    finish_report(&mut core, &case_id);
+    assert_eq!(core.style_overview().unwrap().sources.len(), 1);
+    core.forget_final_style(&case_id);
+    assert!(core.style_overview().unwrap().sources.is_empty());
+}
+
+/// D-232 with D-231: after an export, her own paragraphs are not "copied from another
+/// report" in their own case.
+#[test]
+fn a_finished_report_is_not_a_copy_of_itself() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    assert_eq!(core.style_overview().unwrap().sources.len(), 1);
+    let detail = core.case_detail(&case_id).unwrap();
+    let noted = detail.sections.iter().any(|s| {
+        s.paragraphs.iter().any(|p| {
+            p.notes
+                .iter()
+                .any(|n| n.kind == crate::NoteKind::PastReportOverlap)
+        })
+    });
+    assert!(!noted);
+}
+
+/// D-232: "forget what was learned from the reports I finished" removes their copies too,
+/// and leaves the reports she uploaded.
+#[test]
+fn forgetting_the_learning_removes_the_finished_reports_and_keeps_her_uploads() {
+    let (_dir, mut core) = vault(None);
+    upload(&mut core);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    assert_eq!(core.style_overview().unwrap().sources.len(), 2);
+    core.forget_style_learning().unwrap();
+    let sources = core.style_overview().unwrap().sources;
+    assert_eq!(sources.len(), 1);
+    assert!(!sources[0].finished, "the uploaded report stays");
+}
+
+/// D-234: a removal she undid is no longer remembered as removed, so the next build may
+/// learn the item again.
+#[test]
+fn an_undone_removal_is_not_remembered_as_removed() {
+    let (_dir, mut core) = vault(None);
+    case(&mut core);
+    let rule = |text: &str| item(None, dv_ai::StyleKind::Rule, text);
+    let view = core
+        .apply_style_profile(dv_ai::StyleProfile {
+            items: vec![rule("לכתוב בזמן הווה"), rule("לפתוח בחוזקות")],
+            reports: 0,
+        })
+        .unwrap();
+    let all = view.profile.clone();
+    let mut less = all.clone();
+    less.items.truncate(1);
+    core.apply_style_profile(less).unwrap();
+    assert_eq!(core.active_profile().unwrap().unwrap().removed.len(), 1);
+    core.apply_style_profile(all).unwrap();
+    let stored = core.active_profile().unwrap().unwrap();
+    assert_eq!(stored.profile.items.len(), 2);
+    assert!(stored.removed.is_empty());
+}
+
+/// D-232: finished reports do not take the room of the reports she uploads, and do not
+/// count twice in her figures.
+#[test]
+fn a_finished_report_is_not_measured_twice() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    finish_report(&mut core, &case_id);
+    let m = super::local_style(core.vault_ref().unwrap())
+        .unwrap()
+        .model
+        .measures();
+    assert!(m.from_reports.abs() < 1e-9, "{}", m.from_reports);
+    assert!(m.from_finals > 0.0);
+    core.style_room().unwrap();
+}
+
+/// D-233: what she does to the shape of the AI's paragraphs becomes a rule once she agrees.
+#[test]
+fn deleting_the_closing_sentence_again_and_again_becomes_a_rule_she_can_accept() {
+    let (_dir, mut core) = vault(None);
+    let case_id = case(&mut core);
+    let body = |n: usize| {
+        format!(
+            "[ילד] ניגש למשימה {} בסקרנות ושיתף פעולה לאורך המפגש. ניכר קושי בהתמדה במשימות ארוכות, והוא נזקק לתיווך כדי להשלים אותן.",
+            ["הראשונה", "השנייה", "השלישית", "הרביעית"][n]
+        )
+    };
+    for n in 0..4 {
+        let d = core
+            .vault
+            .as_mut()
+            .unwrap()
+            .add_draft(
+                &case_id,
+                "appearance",
+                &format!(
+                    "{} בסיכומו של דבר, מדובר בילד סקרן שמתקשה להתמיד ונזקק לתיווך.",
+                    body(n)
+                ),
+                Author::Ai,
+                &[],
+            )
+            .unwrap();
+        core.edit_paragraph(&case_id, &d.id, &body(n).replace("[ילד]", "אלון"))
+            .unwrap();
+        let habits: Vec<_> = core
+            .style_overview()
+            .unwrap()
+            .suggestions
+            .into_iter()
+            .filter(|s| s.kind == crate::StyleSuggestionKind::Habit)
+            .collect();
+        assert_eq!(habits.is_empty(), n < 3, "a habit after four edits");
+    }
+    let o = core.style_overview().unwrap();
+    let habit = o
+        .suggestions
+        .iter()
+        .find(|s| s.kind == crate::StyleSuggestionKind::Habit)
+        .unwrap();
+    assert_eq!((habit.count, habit.of), (4, 4));
+    assert_eq!(habit.from, dv_style::Habit::DropClosing.rule());
+    let active = core.accept_style_suggestion(&habit.id).unwrap();
+    assert!(active.profile.items.iter().any(|i| i.text == habit.from
+        && i.kind == dv_ai::StyleKind::Rule
+        && i.origin == dv_ai::StyleOrigin::Edits));
+    assert!(!core
+        .style_overview()
+        .unwrap()
+        .suggestions
+        .iter()
+        .any(|s| s.kind == crate::StyleSuggestionKind::Habit));
+}
+
+/// D-233: the rule a habit becomes is fixed text that goes out with every request, so it
+/// must pass the filter as it is.
+#[test]
+fn every_habit_rule_passes_the_filter_unchanged() {
+    let (_dir, mut core) = vault(None);
+    case(&mut core);
+    for h in dv_style::habits::HABITS {
+        let ok = core
+            .with_style_ctx(|ctx, _| Ok(super::clean(h.rule(), ctx)))
+            .unwrap();
+        assert!(ok, "{}", h.rule());
+    }
+}
+
+/// D-234: a change to the profile in use is in use at once, as a new version, and the
+/// section preview shows word for word what a request is told.
+#[test]
+fn her_change_to_the_profile_is_in_use_at_once_and_the_preview_shows_it() {
+    let (_dir, mut core) = vault(None);
+    case(&mut core);
+    let before = core.style_section_preview("summary").unwrap();
+    assert!(before.default_style && !before.lines.is_empty());
+    let item = |section: Option<&str>, text: &str| dv_ai::StyleItem {
+        id: String::new(),
+        section: section.map(str::to_owned),
+        kind: dv_ai::StyleKind::Rule,
+        text: text.to_owned(),
+        enabled: true,
+        origin: dv_ai::StyleOrigin::Manual,
+        support: 0,
+        pattern: None,
+    };
+    let view = core
+        .apply_style_profile(dv_ai::StyleProfile {
+            items: vec![
+                item(None, "לכתוב בזמן הווה"),
+                item(Some("summary"), "פסקת הסיכום פותחת בחוזקות"),
+            ],
+            reports: 0,
+        })
+        .unwrap();
+    assert_eq!((view.status.as_str(), view.version), ("active", 1));
+    let o = core.style_overview().unwrap();
+    assert!(o.draft.is_none(), "nothing waits for an approval");
+    let row = |key: &str| o.board.iter().find(|b| b.key == key).unwrap().items;
+    assert_eq!(
+        (row("general"), row("summary"), row("cognitive")),
+        (1, 1, 0)
+    );
+    let summary = core.style_section_preview("summary").unwrap();
+    assert!(summary.lines.iter().any(|l| l.contains("פותחת בחוזקות")));
+    assert!(summary.lines.iter().any(|l| l.contains("בזמן הווה")));
+    let general = core.style_section_preview("general").unwrap();
+    assert!(!general.lines.iter().any(|l| l.contains("פותחת בחוזקות")));
+    // Switched off: gone from the next request, and a second version.
+    let mut profile = view.profile.clone();
+    profile.items[1].enabled = false;
+    let view = core.apply_style_profile(profile).unwrap();
+    assert_eq!(view.version, 2);
+    let summary = core.style_section_preview("summary").unwrap();
+    assert!(!summary.lines.iter().any(|l| l.contains("פותחת בחוזקות")));
+    // A name is refused, and nothing half done is left waiting.
+    let mut profile = view.profile.clone();
+    profile.items.push(item(None, "לכתוב כמו אלון"));
+    assert!(matches!(
+        core.apply_style_profile(profile),
+        Err(CoreError::Refused(_))
+    ));
+    assert!(core.style_overview().unwrap().draft.is_none());
+}
+
+/// D-234: while a built draft waits for her, the profile is changed there.
+#[test]
+fn a_waiting_draft_is_not_overwritten_by_a_change_to_the_profile_in_use() {
+    let fake = FakeTransport::default();
+    let (_dir, mut core) = vault(Some(fake));
+    upload(&mut core);
+    let draft = build(&mut core);
+    assert_eq!(draft.status, "draft");
+    assert!(matches!(
+        core.apply_style_profile(draft.profile),
+        Err(CoreError::Refused(_))
+    ));
+    assert!(core.style_overview().unwrap().draft.is_some());
 }
