@@ -274,7 +274,7 @@ impl Core {
                         ));
                         notes.extend(tag(NoteKind::NumberNotInSources, unfounded));
                         // A paragraph of hers that is mostly a paragraph of another child's
-                        // report (D-227): her habit of writing over an old report is where
+                        // report (D-231): her habit of writing over an old report is where
                         // most mistakes come from. Not the signature.
                         if d.author == Author::User && s.key != "signature" {
                             if let Some(check) = &copied {

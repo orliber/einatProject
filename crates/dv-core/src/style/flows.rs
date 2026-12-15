@@ -2082,7 +2082,7 @@ fn her_reports_are_measured_again_when_the_measuring_changed() {
     assert!(again.model.paragraphs() > 0.0, "measured again");
 }
 
-/// D-227: a paragraph she pasted from another child's report is pointed out, whoever wrote
+/// D-231: a paragraph she pasted from another child's report is pointed out, whoever wrote
 /// it; her own words are not, and neither is a paragraph put together from the bank.
 #[test]
 fn a_paragraph_pasted_from_another_childs_report_gets_a_note() {

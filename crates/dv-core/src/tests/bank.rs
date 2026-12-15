@@ -1,5 +1,5 @@
-//! Her bank of wording (D-227), the emotional evaluation (D-227), what is primary (D-227) and
-//! the check of the whole report (D-227). Fabricated data only; nothing leaves the machine.
+//! Her bank of wording (D-227), the emotional evaluation (D-228), what is primary (D-229) and
+//! the check of the whole report (D-230). Fabricated data only; nothing leaves the machine.
 
 use super::*;
 use dv_domain::{BankChoice, ScoreEntry, ScoreSheet};
@@ -173,7 +173,7 @@ fn no_word_of_the_bank_is_taken_for_a_name() {
     assert!(check.to_complete.is_empty(), "{:?}", check.to_complete);
 }
 
-/// D-227: an emotional evaluation is a report of its own: no tools, scores, DSM or list of
+/// D-228: an emotional evaluation is a report of its own: no tools, scores, DSM or list of
 /// diagnoses; a family observation; and the bank offers only what such a report holds.
 #[test]
 fn an_emotional_evaluation_is_a_report_of_its_own() {
@@ -267,7 +267,7 @@ fn an_emotional_evaluation_is_a_report_of_its_own() {
         .unwrap();
 }
 
-/// D-227: what is primary is hers, is kept with the case, goes out in fixed words with the
+/// D-229: what is primary is hers, is kept with the case, goes out in fixed words with the
 /// summary, and is held against the DSM outcome.
 #[test]
 fn what_is_primary_is_kept_goes_out_with_the_summary_and_is_checked() {
@@ -315,7 +315,7 @@ fn what_is_primary_is_kept_goes_out_with_the_summary_and_is_checked() {
     assert!(core.case_detail(&case).unwrap().meta.primary_axis.is_none());
 }
 
-/// D-227: the check of the whole report reads the approved text and her decisions, and each
+/// D-230: the check of the whole report reads the approved text and her decisions, and each
 /// note points at its section; it never blocks the file.
 #[test]
 fn the_report_is_checked_for_what_is_missing_before_the_file_goes_out() {

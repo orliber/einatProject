@@ -272,7 +272,7 @@ export function ExportDialog({ api, onClose, letter }: { api: CaseApi; onClose: 
         <aside className="page-preview" aria-hidden="true">
           <div className="mini-page serif">
             <span className="mini-conf">חסוי – מידע רפואי</span>
-            <span className="mini-title">{forParents ? "דוח אבחון – גרסה להורים" : "דוח אבחון פסיכולוגי"}</span>
+            <span className="mini-title">{forParents ? "דוח אבחון – גרסה להורים" : api.detail.meta.template === "emotional-v1" ? "דוח הערכה רגשית" : "דוח אבחון פסיכולוגי"}</span>
             {forParents && (
               <span className="mini-bands">
                 <i className="on" /><i /><i />

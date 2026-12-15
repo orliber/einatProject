@@ -41,7 +41,7 @@ parents_chart_rows: number,
  */
 polish_notes: number, 
 /**
- * What a careful colleague would look at before the file goes out (D-227): advice that
+ * What a careful colleague would look at before the file goes out (D-230): advice that
  * points at a section, never a block.
  */
 completeness: Array<CompletenessNote>, };

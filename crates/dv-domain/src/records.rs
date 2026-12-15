@@ -116,7 +116,7 @@ pub struct CaseMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub dsm_outcome: Option<crate::dsm::DsmOutcome>,
-    /// The axis she decided is the primary one (D-227): what the summary's synthesis turns
+    /// The axis she decided is the primary one (D-229): what the summary's synthesis turns
     /// on. Her decision, never drafted. Absent: not set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

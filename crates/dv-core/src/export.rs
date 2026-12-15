@@ -426,7 +426,7 @@ impl Core {
         let mut polish_notes = 0usize;
         let mut parts = Vec::new();
         let mut signature = settings.signature.clone();
-        // D-227: the approved text of each section, for the check of the whole report.
+        // D-230: the approved text of each section, for the check of the whole report.
         let mut written: Vec<(String, String)> = Vec::new();
         // D-214: the sub-headings the sections' guides name, printed as headings in the file.
         let mut subheadings: Vec<String> = Vec::new();
@@ -600,7 +600,7 @@ impl Core {
         });
 
         let report = dv_export::Report {
-            title: settings.title,
+            title: dv_domain::report_title(meta.template.as_deref(), &settings.title).to_owned(),
             info,
             parts,
             tables,

@@ -1474,7 +1474,7 @@ impl Core {
                 (g.text(), template)
             };
             // Her decisions go with the request as fixed words: the DSM outcome and levels
-            // with the DSM section, and what is primary (D-227) with the summary and the
+            // with the DSM section, and what is primary (D-229) with the summary and the
             // recommendations.
             let severity = if points || letter.is_some() {
                 None

@@ -35,7 +35,7 @@ dsm_severity?: DsmSeverity,
  */
 dsm_outcome?: DsmOutcome, 
 /**
- * The axis she decided is the primary one (D-227): what the summary's synthesis turns
+ * The axis she decided is the primary one (D-229): what the summary's synthesis turns
  * on. Her decision, never drafted. Absent: not set.
  */
 primary_axis?: PrimaryAxis, 

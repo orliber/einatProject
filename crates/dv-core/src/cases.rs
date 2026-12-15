@@ -37,7 +37,7 @@ impl Core {
     ) -> Result<String, CoreError> {
         check_meta(&meta)?;
         // Every new case is in the institute's report (D-066), unless she opened it as an
-        // emotional evaluation (D-227). No other template is ever chosen from outside.
+        // emotional evaluation (D-228). No other template is ever chosen from outside.
         meta.template = Some(
             match meta.template.as_deref() {
                 Some(dv_domain::EMOTIONAL_TEMPLATE) => dv_domain::EMOTIONAL_TEMPLATE,
@@ -194,7 +194,7 @@ impl Core {
         Ok(())
     }
 
-    /// The axis she decided is the primary one (D-227); `None`: not set.
+    /// The axis she decided is the primary one (D-229); `None`: not set.
     pub fn set_primary_axis(
         &mut self,
         case_id: &str,

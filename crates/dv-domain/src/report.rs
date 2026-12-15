@@ -17,10 +17,23 @@ pub const DEFAULT_TEMPLATE: &str = "developmental-assessment-v1";
 /// The institute's report (D-066): the template of every new case.
 pub const INSTITUTE_TEMPLATE: &str = "institute-v1";
 
-/// An emotional evaluation (D-227): a report of another kind. No list of tools, no scores,
+/// An emotional evaluation (D-228): a report of another kind. No list of tools, no scores,
 /// no DSM and no list of diagnoses; a family observation by dyads, and the emotional part
 /// in her eight fixed slots.
 pub const EMOTIONAL_TEMPLATE: &str = "emotional-v1";
+
+/// The title on an emotional evaluation. The title in her settings is that of the full
+/// assessment, and this report is not one.
+pub const EMOTIONAL_TITLE: &str = "דוח הערכה רגשית";
+
+/// The title on the report of a case: her own, except on an emotional evaluation.
+pub fn report_title<'a>(template: Option<&str>, own: &'a str) -> &'a str {
+    if template == Some(EMOTIONAL_TEMPLATE) {
+        EMOTIONAL_TITLE
+    } else {
+        own
+    }
+}
 
 /// Every template a case can be in, the oldest first: `None` is a case from before templates
 /// were kept with it.
@@ -186,6 +199,19 @@ impl ReportStructure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_emotional_evaluation_carries_its_own_title() {
+        assert_eq!(
+            report_title(Some(EMOTIONAL_TEMPLATE), "דוח אבחון"),
+            EMOTIONAL_TITLE
+        );
+        assert_eq!(
+            report_title(Some(INSTITUTE_TEMPLATE), "דוח אבחון"),
+            "דוח אבחון"
+        );
+        assert_eq!(report_title(None, "דוח אבחון"), "דוח אבחון");
+    }
 
     #[test]
     fn default_structure_has_the_sixteen_sections_of_the_report() {

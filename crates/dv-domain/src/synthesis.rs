@@ -1,4 +1,4 @@
-//! What is primary and what is secondary (D-227): the sentence her summary turns on.
+//! What is primary and what is secondary (D-229): the sentence her summary turns on.
 //!
 //! Her report is an argument, not a list of findings. A child is rarely referred "only" for
 //! the question of autism: the referral is about behaviour, emotion or language, and the

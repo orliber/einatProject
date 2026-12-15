@@ -54,9 +54,9 @@ pub use relative::{
     check_critical_values, relative_sets, CriticalValue, RelativeBasis, RelativeSet,
 };
 pub use report::{
-    subheading_of, subheadings, with_subheading, ReportPart, ReportSection, ReportStructure,
-    SectionMode, DEFAULT_TEMPLATE, EMOTIONAL_TEMPLATE, INSTITUTE_TEMPLATE, SUBHEADING_MARK,
-    TEMPLATES,
+    report_title, subheading_of, subheadings, with_subheading, ReportPart, ReportSection,
+    ReportStructure, SectionMode, DEFAULT_TEMPLATE, EMOTIONAL_TEMPLATE, EMOTIONAL_TITLE,
+    INSTITUTE_TEMPLATE, SUBHEADING_MARK, TEMPLATES,
 };
 pub use routing::{passage_ranges, passages, Feed, Routing, SectionPassages, Suggestion};
 pub use scores::{

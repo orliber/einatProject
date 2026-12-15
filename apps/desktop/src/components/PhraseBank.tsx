@@ -5,7 +5,7 @@
 // together in the core, with the child's name and the scores of the case's tables: nothing
 // is sent and no AI writes it. What only she knows stays as a "[חסר: …]" marker.
 // Folded into one quiet line until opened (the writing page stays clean). Plain text.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useKept } from "../kept";
 import { useApp } from "../App";
@@ -35,6 +35,8 @@ export function PhraseBankPanel(props: { caseId: string; sectionKey: string; onA
   const [open, setOpen] = useKept(`case:${props.caseId}:bank:${props.sectionKey}:open`, false);
   const [busy, setBusy] = useState(false);
   const adding = useRef(false);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const client = useQueryClient();
   const bank = useQuery({
     queryKey: ["phrase-bank", props.caseId],
     queryFn: () => ipc.phraseBank(props.caseId),
@@ -59,8 +61,10 @@ export function PhraseBankPanel(props: { caseId: string; sectionKey: string; onA
       setOpen(false);
       notify(count === 1 ? "פסקה אחת נוספה לסעיף." : `${count} פסקאות נוספו לסעיף.`);
       await props.onAdded();
+      // The panel folds, and the page under it moves up: the section stays in front of her.
+      panel.current?.scrollIntoView({ block: "center" });
       // The scores may have changed since: the wording is read again next time.
-      void bank.refetch();
+      void client.invalidateQueries({ queryKey: ["phrase-bank", props.caseId] });
     } catch (e) {
       setError(fail(e as never));
     } finally {
@@ -70,7 +74,7 @@ export function PhraseBankPanel(props: { caseId: string; sectionKey: string; onA
   }
 
   return (
-    <details className="section-library phrase-bank" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details ref={panel} className="section-library phrase-bank" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>הניסוחים שלי: לבחור נוסח קבוע</summary>
       <div className="stack library-body">
         <p className="muted small">בוחרים מה הוחלט, והנוסח הקבוע שלך נכנס לסעיף כפסקה שלך, עם שם הילד/ה והציונים מהטבלה. לא נשלח ולא מנוסח ב-AI. מה שרק את יודעת מסומן [חסר: …] להשלמה.</p>

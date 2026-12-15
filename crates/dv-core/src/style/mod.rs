@@ -1271,14 +1271,14 @@ pub(crate) fn overlap_warning(v: &Vault, texts: &[&str]) -> Result<Vec<Option<St
         .collect())
 }
 
-/// The words of a run in the check of a copied paragraph (D-227).
+/// The words of a run in the check of a copied paragraph (D-231).
 const COPY_NGRAM: usize = 5;
 /// A paragraph shorter than this many runs of her own words is never called a copy.
 const COPY_MIN_RUNS: usize = 15;
 /// The share of the runs that are another child's, from which the paragraph gets the note.
 const COPY_SHARE: f64 = 0.6;
 
-/// Is a paragraph of hers mostly a paragraph of a past report? (D-227.) The runs of
+/// Is a paragraph of hers mostly a paragraph of a past report? (D-231.) The runs of
 /// [`COPY_NGRAM`] words of her past reports that are about one child (her fixed wording,
 /// which recurs across children, is not in the index), and the runs of the bank of wording,
 /// which are never counted: a paragraph put together from the bank is not a copy.

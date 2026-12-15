@@ -1,4 +1,4 @@
-//! Is the report whole? (D-227.) The checks a careful colleague would run before the file
+//! Is the report whole? (D-230.) The checks a careful colleague would run before the file
 //! goes out, in code on her computer: no AI, nothing sent.
 //!
 //! Nearly every mistake found in her past reports is one of a few kinds: a tool in the list
