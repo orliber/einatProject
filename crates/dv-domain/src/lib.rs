@@ -4,8 +4,10 @@
 //! derives [`ts_rs::TS`] so the UI gets the same shapes.
 
 pub mod ados;
+pub mod bank;
 pub mod clinic;
 pub mod compare;
+pub mod completeness;
 pub mod consistency;
 pub mod dates;
 pub mod dsm;
@@ -20,9 +22,15 @@ pub mod report;
 pub mod routing;
 pub mod scores;
 pub mod summary;
+pub mod synthesis;
 
 pub use ados::{ados_items, ados_paragraphs, AdosChoice, AdosItem, AdosOption};
+pub use bank::{
+    bank_fixed_texts, bank_groups, bank_paragraphs, bank_sections, BankChoice, BankContext,
+    BankGroup, BankItem, BankOption,
+};
 pub use compare::{compare, comparison_text, ComparisonRow};
+pub use completeness::{check_completeness, CompletenessNote, ReportFacts};
 pub use consistency::{check_age, check_gender, check_grade, check_recommendations};
 pub use dsm::{
     check_dsm_outcome, check_dsm_severity, dsm_request, level_words, severity_request, DsmOutcome,
@@ -47,7 +55,8 @@ pub use relative::{
 };
 pub use report::{
     subheading_of, subheadings, with_subheading, ReportPart, ReportSection, ReportStructure,
-    SectionMode, DEFAULT_TEMPLATE, INSTITUTE_TEMPLATE, SUBHEADING_MARK,
+    SectionMode, DEFAULT_TEMPLATE, EMOTIONAL_TEMPLATE, INSTITUTE_TEMPLATE, SUBHEADING_MARK,
+    TEMPLATES,
 };
 pub use routing::{passage_ranges, passages, Feed, Routing, SectionPassages, Suggestion};
 pub use scores::{
@@ -59,6 +68,7 @@ pub use scores::{
     Validity, GENERAL_CASE, VALIDITY_DOUBTFUL, VALIDITY_OK,
 };
 pub use summary::{body_scores, check_summary_scores, check_summary_scores_with};
+pub use synthesis::{check_primary_axis, PrimaryAxis, PRIMARY_TEXTS};
 
 #[derive(Debug, thiserror::Error)]
 pub enum DomainError {

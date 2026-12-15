@@ -426,6 +426,8 @@ impl Core {
         let mut polish_notes = 0usize;
         let mut parts = Vec::new();
         let mut signature = settings.signature.clone();
+        // D-227: the approved text of each section, for the check of the whole report.
+        let mut written: Vec<(String, String)> = Vec::new();
         // D-214: the sub-headings the sections' guides name, printed as headings in the file.
         let mut subheadings: Vec<String> = Vec::new();
         for part in &structure.parts {
@@ -490,6 +492,7 @@ impl Core {
                 if paragraphs.is_empty() {
                     empty_sections.push(s.title.clone());
                 } else {
+                    written.push((s.key.clone(), paragraphs.join("\n")));
                     included += 1;
                     polish_notes += polished;
                     sections.push(dv_export::ReportSection {
@@ -586,6 +589,15 @@ impl Core {
             });
         }
         let score_tables = u32::try_from(tables.len()).unwrap_or(u32::MAX);
+        let sheets = score_sheets(v, case_id, &v.inputs(case_id)?)?;
+        let completeness = dv_domain::check_completeness(&dv_domain::ReportFacts {
+            sections: &written,
+            sheets: &sheets,
+            outcome: meta.dsm_outcome,
+            severity: meta.dsm_severity.as_ref(),
+            primary: meta.primary_axis,
+            has_age: meta.age.is_some(),
+        });
 
         let report = dv_export::Report {
             title: settings.title,
@@ -631,6 +643,7 @@ impl Core {
                 parents_left_out: 0,
                 parents_chart_rows: 0,
                 polish_notes: u32::try_from(polish_notes).unwrap_or(u32::MAX),
+                completeness,
             },
         ))
     }

@@ -1016,6 +1016,36 @@ fn entries_of(sheet: &ScoreSheet) -> Option<Checked<'_>> {
     Some((inst, entries))
 }
 
+/// A score of the case and the range the table gives it: the first sheet of one of
+/// `instruments` that holds `measure` (D-227). The value as the report writes it.
+pub(crate) fn sheet_value(
+    sheets: &[ScoreSheet],
+    instruments: &[&str],
+    measure: &str,
+) -> Option<(String, String)> {
+    sheets
+        .iter()
+        .filter(|s| instruments.contains(&s.instrument.as_str()))
+        .find_map(|s| {
+            let (_, entries) = checked(s).ok()?;
+            let (m, e) = entries.into_iter().find(|(m, _)| m.key == measure)?;
+            Some((fmt_value(e.value), range_of(m, s, e.value)))
+        })
+}
+
+/// The subtests a sheet holds a score for (scaled scores), in the table's order: key and name.
+pub(crate) fn subtests_of(sheet: &ScoreSheet) -> Vec<(String, String)> {
+    let Ok((inst, entries)) = checked(sheet) else {
+        return Vec::new();
+    };
+    inst.measures
+        .iter()
+        .filter(|m| m.scale == ScoreScale::Scaled)
+        .filter(|m| entries.iter().any(|(x, _)| x.key == m.key))
+        .map(|m| (m.key.clone(), m.name_he.clone()))
+        .collect()
+}
+
 /// "מנת משכל כללית (FSIQ)".
 pub(crate) fn measure_label(measure: &Measure) -> String {
     if measure.abbr.is_empty() {
@@ -2090,7 +2120,7 @@ fn cutoff_written(sentence: &str) -> Option<String> {
 }
 
 /// A text upper-cased with spaces and dashes as "-", to find a test's name in it.
-fn flat_upper(text: &str) -> String {
+pub(crate) fn flat_upper(text: &str) -> String {
     text.to_ascii_uppercase()
         .chars()
         .map(|c| if c == ' ' || c == '–' { '-' } else { c })
@@ -2099,7 +2129,7 @@ fn flat_upper(text: &str) -> String {
 
 /// Whether `flat` (see [`flat_upper`]) names the test: its name ("ADOS-2"), its family of four
 /// letters or more ("ADOS"), or its key ("ADOS_2").
-fn instrument_named(flat: &str, inst: &Instrument) -> bool {
+pub(crate) fn instrument_named(flat: &str, inst: &Instrument) -> bool {
     let name = inst.name.to_ascii_uppercase().replace(' ', "-");
     let family = name.split(['-', '(']).next().unwrap_or_default();
     let key = inst.key.to_ascii_uppercase();

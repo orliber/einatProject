@@ -22,6 +22,7 @@ fn her_dsm_severity_goes_out_as_she_set_it_and_another_level_gets_a_note() {
         CaseMeta {
             dsm_severity: None,
             dsm_outcome: None,
+            primary_axis: None,
             ..meta
         },
     )

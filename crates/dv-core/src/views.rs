@@ -509,6 +509,10 @@ pub struct ExportCheck {
     /// never a block.
     #[serde(default)]
     pub polish_notes: u32,
+    /// What a careful colleague would look at before the file goes out (D-227): advice that
+    /// points at a section, never a block.
+    #[serde(default)]
+    pub completeness: Vec<dv_domain::CompletenessNote>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
