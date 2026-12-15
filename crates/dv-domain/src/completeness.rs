@@ -83,7 +83,8 @@ const NOT_SEEN: &[&str] = &[
     "לא דווח",
     "אינו מתקיים",
     "לא מתקיים",
-    "ללא ",
+    "ללא עדות",
+    "ללא ממצא",
 ];
 const WECHSLER: &[&str] = &["wppsi_iii", "wppsi_iv", "wisc_v"];
 /// What a recommendation in the summary's prose names, and how the list would name it.
@@ -99,7 +100,7 @@ const RECOMMENDED: &[(&str, &str)] = &[
     ("מיומנויות חברתיות", "קבוצת מיומנויות חברתיות"),
     ("ביטוח לאומי", "פנייה לביטוח לאומי"),
 ];
-const RECOMMENDING: &[&str] = &["מומלץ", "ממליצה", "המלצ", "יש לשקול", "יש להפנות"];
+const RECOMMENDING: &[&str] = &["מומלץ", "מומלצ", "ממליצה", "אמליץ", "יש לשקול", "יש להפנות"];
 const SYNTHESIS_WORDS: &[&str] = &[
     "ראשוני",
     "משני",
@@ -134,7 +135,10 @@ fn b_criteria(dsm: &str) -> (usize, usize) {
             .find(|l| words.iter().any(|w| l.contains(w)) && !l.contains("לפחות בשניים"));
         if let Some(line) = line {
             named += 1;
-            if !NOT_SEEN.iter().any(|w| line.contains(w)) {
+            // Only what is written after the heading says whether it was seen: the
+            // heading itself, and a finding such as "ללא הכנה", do not.
+            let finding = line.split_once(':').map_or(line, |(_, after)| after).trim();
+            if !NOT_SEEN.iter().any(|w| finding.contains(w)) {
                 met += 1;
             }
         }
@@ -187,7 +191,11 @@ pub fn check_completeness(facts: &ReportFacts<'_>) -> Vec<CompletenessNote> {
             let Some(inst) = table().iter().find(|i| i.key == sheet.instrument) else {
                 continue;
             };
-            if !instrument_named(&flat, inst) {
+            // The cognitive section is about the Wechsler test, also where it does not
+            // repeat its name.
+            let its_section =
+                WECHSLER.contains(&sheet.instrument.as_str()) && facts.has("cognitive");
+            if !its_section && !instrument_named(&flat, inst) {
                 note(
                     "tools",
                     format!(
@@ -224,7 +232,8 @@ pub fn check_completeness(facts: &ReportFacts<'_>) -> Vec<CompletenessNote> {
             }
             if let (Some(_), Some(v), Some(p)) = (get("fsiq"), get("viq"), get("piq")) {
                 let gap = (v - p).abs();
-                if gap >= WIDE_GAP && !cognitive.contains("פער") {
+                let said = cognitive.contains("פער") && !cognitive.contains("לא נמצא פער");
+                if gap >= WIDE_GAP && !said {
                     note(
                         "cognitive",
                         format!(
@@ -464,6 +473,36 @@ mod tests {
     }
 
     const GOOD_DSM: &str = "לאור כל זאת, הילד עונה על הקריטריונים.\n2. דפוסים מוגבלים, לפחות בשניים מהסעיפים הבאים:\n- תנועות או דיבור סטריאוטיפיים או חזרתיים: לא נצפו.\n- התעקשות על אותו דבר: מתקשה במעברים.\n- תחומי עניין מוגבלים אשר מידת העניין והעיסוק בהם אינטנסיבי וחריג: רכבות.\n- תגובתיות-יתר לקלט תחושתי: לא נצפתה.";
+
+    #[test]
+    fn a_referral_by_recommendation_and_a_finding_with_no_preparation_are_not_notes() {
+        // "בהמלצת" is how the child was referred, not what the summary recommends; and
+        // "ללא הכנה" is a finding, not "not seen".
+        let dsm = "לאור כל זאת, הילד עונה על הקריטריונים.\n- התעקשות על אותו דבר: מתקשה במעברים ללא הכנה.\n- תחומי עניין מוגבלים אשר מידת העניין והעיסוק בהם אינטנסיבי וחריג: רכבות.";
+        assert_eq!(b_criteria(dsm), (2, 2));
+        let s = sections(&[
+            ("dsm", dsm),
+            (
+                "summary",
+                "הופנה לאבחון בהמלצת הנוירולוג. לקות התקשורת הראשונית עומדת בבסיס הקושי.",
+            ),
+            ("recommendations", "הדרכת הורים."),
+        ]);
+        let notes = check_completeness(&ReportFacts {
+            sections: &s,
+            sheets: &[],
+            outcome: Some(DsmOutcome::Met),
+            severity: None,
+            primary: None,
+            has_age: false,
+        });
+        assert!(
+            !texts(&notes)
+                .iter()
+                .any(|t| t.contains("נוירולוג") || t.contains("רק אחד")),
+            "{notes:?}"
+        );
+    }
 
     #[test]
     fn a_whole_report_has_nothing_to_say() {

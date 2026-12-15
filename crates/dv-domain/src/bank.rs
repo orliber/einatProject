@@ -518,7 +518,7 @@ const GROUPS: &[Group] = &[
                 key: "trigger",
                 title: "4. הטריגר",
                 options: &[
-                    o("distress", "מצוקה מול ביטחון", "במצבים בהם רמות המצוקה {שלו|שלה} גבוהות, {הוא מגיב|היא מגיבה} ב[חסר: התגובה] או לחילופין בהתכנסות בתוך {עצמו|עצמה}, השתתקות והימנעות. לצד זאת, במצבים בהם {חש בטוח|חשה בטוחה} ונינוח, עולה דפוס רגשי של פתיחות, שיתוף, הישענות על האחר, הקשבה ואמפתיה."),
+                    o("distress", "מצוקה מול ביטחון", "במצבים בהם רמות המצוקה {שלו|שלה} גבוהות, {הוא מגיב|היא מגיבה} ב[חסר: התגובה] או לחילופין בהתכנסות בתוך {עצמו|עצמה}, השתתקות והימנעות. לצד זאת, במצבים בהם {חש בטוח ונינוח|חשה בטוחה ונינוחה}, עולה דפוס רגשי של פתיחות, שיתוף, הישענות על האחר, הקשבה ואמפתיה."),
                     o("structured", "מובנה מול ספונטני", "נראה כי במצבים מובנים, כאלו המפחיתים את המגע הנשען על ספונטאניות הדדית, {מצליח|מצליחה} {שם} להפגין יכולות טובות והצלחות ביצוע."),
                 ],
             },
@@ -598,8 +598,8 @@ const GROUPS: &[Group] = &[
                     o("anxiety_axis", "החרדה בציר ראשון", "אני מתרשמת כי מרכיבי החרדה נמצאים בציר ראשון המשפיע על {תפקודו|תפקודה} של {שם}."),
                 ],
             },
-            one("not_provocation", "ההתנהגות אינה פרובוקציה", &[o("add", ADD, "במצבים אלו עולים דפוסי התנהגות מתנגדים על בסיס נוקשות חשיבתית ולא מתוך פרובוקציה.")]),
-            one("resources", "לאן להפנות טיפול", &[o("add", ADD, "חשוב לציין כי לקות התקשורת הראשונית היא זו העומדת בבסיס הקושי התפקודי, ולכן יש להפנות משאבים טיפוליים לעבודה על פערים אלו.")]),
+            one("not_provocation", "ההתנגדות על בסיס נוקשות חשיבתית, לא פרובוקציה", &[o("add", ADD, "במצבים אלו עולים דפוסי התנהגות מתנגדים על בסיס נוקשות חשיבתית ולא מתוך פרובוקציה.")]),
+            one("resources", "התקשורת ראשונית: לשם להפנות את הטיפול", &[o("add", ADD, "חשוב לציין כי לקות התקשורת הראשונית היא זו העומדת בבסיס הקושי התפקודי, ולכן יש להפנות משאבים טיפוליים לעבודה על פערים אלו.")]),
             one("order", "סדר ההתערבות", &[o("add", ADD, "אני ממליצה בשלב ראשון על [חסר: הצעד הראשון], ועל [חסר: הצעד הבא] [חסר: מתי].")]),
             one("open_door", "דלת פתוחה למעקב", &[o("add", ADD, "עם זאת, לאור [חסר: מה מעורר את החשד] מומלץ לעקוב אחר החשד להפרעה בתקשורת, ובמידה וזה מתחזק גם במסגרות החינוכיות ובטיפולים, יש לחזור למעקב פסיכולוגי בסוגיה זו.")]),
             Item {
@@ -826,8 +826,16 @@ impl BankContext<'_> {
         if let Some(age) = &self.age {
             out.insert("age", age.clone());
         }
+        // The sentences of the questionnaires say "the parents": a sheet the educational
+        // staff filled is never worded as theirs.
+        let by_parents: Vec<ScoreSheet> = self
+            .sheets
+            .iter()
+            .filter(|s| s.rater != Some(crate::scores::Rater::Teacher))
+            .cloned()
+            .collect();
         let mut put = |key: &'static str, band_key: &'static str, inst: &[&str], measure: &str| {
-            if let Some((value, band)) = sheet_value(self.sheets, inst, measure) {
+            if let Some((value, band)) = sheet_value(&by_parents, inst, measure) {
                 out.insert(key, value);
                 if !band.is_empty() {
                     out.insert(band_key, band);
@@ -859,8 +867,7 @@ impl BankContext<'_> {
                 out.insert("ados_cutoff", crate::scores::fmt_value(c));
             }
         }
-        if let Some(s) = self
-            .sheets
+        if let Some(s) = by_parents
             .iter()
             .find(|s| ABAS.contains(&s.instrument.as_str()))
         {
@@ -890,7 +897,19 @@ fn render(text: &str, ctx: &BankContext<'_>, values: &BTreeMap<&'static str, Str
         if let Some((male, female)) = inner.split_once('|') {
             out.push_str(if ctx.female() { female } else { male });
         } else if inner == "שם" {
-            out.push_str(ctx.name());
+            // With no name in the case the child is "הילד": after "ל", "ב" or "כ" the
+            // article folds into the prefix ("לילד", not "להילד").
+            let name = ctx.name();
+            let prefixed = ctx.name.map(str::trim).is_none_or(str::is_empty)
+                && ["ל", "ב", "כ"].iter().any(|p| {
+                    out.strip_suffix(p)
+                        .is_some_and(|b| b.is_empty() || b.ends_with([' ', '\n', '(']))
+                });
+            out.push_str(if prefixed {
+                name.strip_prefix('ה').unwrap_or(name)
+            } else {
+                name
+            });
         } else if let Some((key, label)) = inner.split_once('?') {
             match values.get(key) {
                 Some(v) => out.push_str(v),
@@ -1024,9 +1043,36 @@ pub fn bank_groups(ctx: &BankContext<'_>) -> Vec<BankGroup> {
         if g.key == "score_meaning" {
             out.extend(tasks.take().unwrap_or_default());
         }
-        out.push(view(g, ctx, &values));
+        let mut group = view(g, ctx, &values);
+        if g.key == "ados_result" {
+            keep_ados_direction(&mut group, ctx.sheets);
+        }
+        out.push(group);
     }
     out
+}
+
+/// With the total and the cut-off both in the table, only the result that agrees with them
+/// is offered: "below the cut-off" is never written beside a total that reaches it.
+fn keep_ados_direction(group: &mut BankGroup, sheets: &[ScoreSheet]) {
+    let Some(sheet) = sheets.iter().find(|s| s.instrument == "ados_2") else {
+        return;
+    };
+    let total = sheet_value(std::slice::from_ref(sheet), &["ados_2"], "total")
+        .and_then(|(v, _)| v.parse::<f64>().ok());
+    let (Some(total), Some(cutoff)) = (total, sheet.cutoff) else {
+        return;
+    };
+    let wrong = if total >= cutoff {
+        "negative"
+    } else {
+        "positive"
+    };
+    for item in &mut group.items {
+        if item.key == "result" {
+            item.options.retain(|o| !o.key.starts_with(wrong));
+        }
+    }
 }
 
 /// The paragraphs her choices make in `section`, in the bank's order whatever order she picked
@@ -1190,6 +1236,64 @@ mod tests {
             age: Some("5 שנים ו-4 חודשים".to_owned()),
             sheets,
         }
+    }
+
+    fn option<'a>(groups: &'a [BankGroup], group: &str, item: &str, option: &str) -> &'a str {
+        groups
+            .iter()
+            .find(|g| g.key == group)
+            .and_then(|g| g.items.iter().find(|i| i.key == item))
+            .and_then(|i| i.options.iter().find(|o| o.key == option))
+            .map(|o| o.text.as_str())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_girl_is_worded_in_the_feminine_to_the_end_of_the_phrase() {
+        let groups = bank_groups(&ctx(GrammaticalGender::Female, &[]));
+        let text = option(&groups, "emotional_frame", "trigger", "distress");
+        assert!(text.contains("חשה בטוחה ונינוחה"), "{text}");
+    }
+
+    #[test]
+    fn with_no_name_the_article_folds_into_the_prefix() {
+        let groups = bank_groups(&BankContext::default());
+        let text = option(&groups, "recommendations", "therapy", "weekly");
+        assert!(text.contains("שבועי לילד והדרכת"), "{text}");
+        let all: String = groups
+            .iter()
+            .flat_map(|g| &g.items)
+            .flat_map(|i| &i.options)
+            .map(|o| o.text.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        for wrong in ["להילד", "בהילד", "כהילד"] {
+            assert!(!all.contains(wrong), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_sheet_the_staff_filled_is_never_worded_as_the_parents() {
+        let mut staff = sheet("asrs", &[("total", 71.0)]);
+        staff.rater = Some(crate::scores::Rater::Teacher);
+        let sheets = [staff];
+        let groups = bank_groups(&ctx(GrammaticalGender::Male, &sheets));
+        let text = option(&groups, "screening", "result", "above");
+        assert!(text.contains("[חסר:"), "{text}");
+        assert!(!text.contains("71"), "{text}");
+    }
+
+    #[test]
+    fn only_the_ados_result_that_agrees_with_the_table_is_offered() {
+        let sheets = [sheet("ados_2", &[("total", 9.0)])];
+        let groups = bank_groups(&ctx(GrammaticalGender::Male, &sheets));
+        assert!(!option(&groups, "ados_result", "result", "positive_number").is_empty());
+        assert!(option(&groups, "ados_result", "result", "negative_number").is_empty());
+        assert!(option(&groups, "ados_result", "result", "negative").is_empty());
+        let sheets = [sheet("ados_2", &[("total", 4.0)])];
+        let groups = bank_groups(&ctx(GrammaticalGender::Male, &sheets));
+        assert!(option(&groups, "ados_result", "result", "positive").is_empty());
+        assert!(!option(&groups, "ados_result", "result", "negative").is_empty());
     }
 
     #[test]

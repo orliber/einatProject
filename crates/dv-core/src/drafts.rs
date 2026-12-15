@@ -131,6 +131,8 @@ impl Core {
         let summary_body: std::cell::OnceCell<Vec<dv_domain::ScoreMention>> =
             std::cell::OnceCell::new();
         // Her past reports, read only when a paragraph of hers is long enough to be a copy.
+        // Read afresh each time (about 30 ms with twenty long reports, measured): text of
+        // other children's reports is not kept in memory between calls.
         let copied = if shown
             .values()
             .flatten()
