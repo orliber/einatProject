@@ -119,7 +119,7 @@ describe("ProgressLine while the AI writes", () => {
   });
 });
 
-// D-228: the words flow in one after the other and read like the finished text. What is on the
+// D-235: the words flow in one after the other and read like the finished text. What is on the
 // page is only ever a beginning of what came. Invented text.
 describe("the text as it flows in", () => {
   it("ends at the end of a word, and shows everything once the pace reaches the end", () => {

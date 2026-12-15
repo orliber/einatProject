@@ -52,7 +52,7 @@
     opacity: 0.45;
   }
 }
-/* What the AI is writing, as it writes (D-203, D-228): read like the finished text. The letters
+/* What the AI is writing, as it writes (D-203, D-235): read like the finished text. The letters
    of the report, a paragraph for a paragraph, a thin line beside it where it stands alone,
    and a quiet mark where the next word comes. Text only. */
 .live-text {
