@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { byPace, estimateMs, learned, leftText, ProgressLine, recordDuration, sizeBucket, timed, WaitLine } from "./Progress";
+import { byPace, closeBold, estimateMs, learned, leftText, LiveText, ProgressLine, recordDuration, sizeBucket, timed, WaitLine, wordEnd } from "./Progress";
 
 describe("wait estimates", () => {
   beforeEach(() => localStorage.clear());
@@ -118,3 +118,60 @@ describe("ProgressLine while the AI writes", () => {
     await waitFor(() => expect(screen.queryByText(/יואב צייר בית/)).toBeNull(), { timeout: 3000 });
   });
 });
+
+// D-235: the words flow in one after the other and read like the finished text. What is on the
+// page is only ever a beginning of what came. Invented text.
+describe("the text as it flows in", () => {
+  it("ends at the end of a word, and shows everything once the pace reaches the end", () => {
+    const text = "שירה הגיעה בשמחה";
+    expect(wordEnd(text, 0, 7)).toBe(4);
+    expect(wordEnd(text, 4, 7)).toBe(4);
+    expect(wordEnd(text, 4, 12)).toBe(10);
+    expect(wordEnd(text, 0, 2)).toBe(0);
+    expect(wordEnd(text, 4, text.length)).toBe(text.length);
+  });
+
+  it("closes a bold that is still being written, and only in the last line", () => {
+    expect(closeBold("ראשון **מודגש")).toBe("ראשון **מודגש**");
+    expect(closeBold("ראשון **")).toBe("ראשון ");
+    expect(closeBold("**גמור** ועוד")).toBe("**גמור** ועוד");
+    expect(closeBold("**שורה\nשנייה")).toBe("**שורה\nשנייה");
+  });
+
+  it("shows only beginnings of the text, a paragraph for a paragraph, and all of it in the end", async () => {
+    const text = "יואב צייר בית גדול עם גג אדום.\n\nאחר כך סיפר עליו <i>בהתלהבות</i>.";
+    const seen: string[] = [];
+    const { container } = render(<LiveText text={text} />);
+    const read = () => [...container.querySelectorAll(".live-text > p")].map((p) => p.textContent).join("\n\n");
+    await waitFor(() => {
+      seen.push(read());
+      expect(read()).toBe(text);
+    }, { timeout: 3000, interval: 10 });
+    for (const s of seen) expect(text.startsWith(s)).toBe(true);
+    // It did not all land at once, and never as markup.
+    expect(seen.some((s) => s.length < text.length)).toBe(true);
+    expect(container.querySelectorAll(".live-text > p")).toHaveLength(2);
+    expect(container.querySelector("i")).toBeNull();
+  });
+
+  it("takes an answer that started over off the page at once", async () => {
+    const { container, rerender } = render(<LiveText text="נועה בנתה מגדל גבוה" />);
+    await waitFor(() => expect(container.textContent).toBe("נועה בנתה מגדל גבוה"), { timeout: 3000 });
+    rerender(<LiveText text="אחרת לגמרי, מההתחלה" />);
+    expect(container.textContent).not.toContain("נועה");
+    rerender(<LiveText text="" />);
+    expect(container.querySelector(".live-text")).toBeNull();
+  });
+
+  it("shows the text as it comes when the system asks for less motion", () => {
+    const was = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    try {
+      const { container } = render(<LiveText text="תמר שיחקה בבובות" />);
+      expect(container.textContent).toBe("תמר שיחקה בבובות");
+    } finally {
+      window.matchMedia = was;
+    }
+  });
+});
+
