@@ -7,8 +7,8 @@ use serde_json::{json, Value};
 use ts_rs::TS;
 
 use crate::prompts::{
-    section_craft, CONSULT_RULES, CRAFT_HEADING, DEFAULT_STYLE, DRAFTING_RULES, OUTPUT_RULES,
-    RESEARCH_RULES,
+    section_craft, CONSULT_RULES, CRAFT_HEADING, DEFAULT_STYLE, DRAFTING_RULES,
+    INSTRUMENT_GLOSSARY, OUTPUT_RULES, RESEARCH_RULES,
 };
 
 /// Models verified as available under Zero Data Retention (STANDARDS.md §4). Covered Models
@@ -387,7 +387,7 @@ pub fn build_section_request(
     nonce: &str,
 ) -> (Value, Vec<(String, String)>) {
     let style = input.style_profile.as_deref().unwrap_or(DEFAULT_STYLE);
-    let system = format!("{DRAFTING_RULES}\n{style}\n{OUTPUT_RULES}");
+    let system = format!("{DRAFTING_RULES}\n{INSTRUMENT_GLOSSARY}\n{style}\n{OUTPUT_RULES}");
     let mut body = base_body(model, &system, LONG_ANSWER_TOKENS);
 
     let mut refs = Vec::new();
@@ -578,7 +578,8 @@ pub struct ConsultInput {
 /// Free professional consultation (plain text answer).
 #[must_use]
 pub fn build_consult_request(model: &ModelConfig, input: &ConsultInput, nonce: &str) -> Value {
-    let mut body = base_body(model, CONSULT_RULES, SHORT_ANSWER_TOKENS);
+    let system = format!("{CONSULT_RULES}\n{INSTRUMENT_GLOSSARY}");
+    let mut body = base_body(model, &system, SHORT_ANSWER_TOKENS);
     let mut messages: Vec<Value> = input
         .history
         .iter()
