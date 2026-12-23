@@ -3,6 +3,8 @@
 **מה זה:** Zero Data Retention. אחרי שהתשובה חוזרת, Anthropic לא שומרת את מה שנשלח. בלי אישור בכתב, **אסור** לשלוח מידע אמיתי (`STANDARDS.md` §4, §6). זה הפריט הראשון ברשימה "מוכנה לתיקים אמיתיים?" בהגדרות (`zdr`).
 
 **עודכן 26.10.2026 (D-115):** המייל נשלח עכשיו **מאור**, בשם הקליניקה, ועינת בהעתק כבעלת הארגון. הפרטים הטכניים נבדקו מול הקוד: endpoint אחד, אילו שדות יוצאים בפועל, ורשימת הדגמים של Claude כפי שהיא בקוד (`ANTHROPIC_MODELS` ב-`dv-ai`, `ALLOWED_MODELS` ב-`dv-egress`). מה שהתוכנה **לא** עושה היום (`count_tokens`, מצב המחקר, `thinking`) כתוב ככזה, ומבקשים אישור מראש רק כדי שאפשר יהיה להוסיף אותו בלי בקשה חדשה.
+**23.12.2026:** `claude-opus-5-5` נוסף לרשימה לפי התיעוד של Anthropic (D-236); Opus 5.6 הוא Covered Model ונשאר בחוץ.
+
 **3.10.2026:** נוספו לשאלה 2 הדגמים `claude-opus-5-5` ו-`claude-sonnet-5-5` (AI-2). לספקים האחרים (ChatGPT, Gemini, Mistral): `ZDR_OTHER_PROVIDERS.md`.
 
 ## מה התוכנה שולחת בפועל (נבדק מול הקוד, 26.10.2026)
@@ -14,7 +16,7 @@
 | שדות בבקשה | רשימה לבנה: `model`, `max_tokens`, `system`, `messages`, `output_config`, `inference_geo`, `tools`, `thinking`, `stream`. כל שדה אחר נדחה, כולל `metadata`. | `ALLOWED_FIELDS` |
 | בשימוש היום | `output_config` (`effort`, ופלט מובנה בסכמה קבועה `format`), `cache_control: ephemeral` על ההוראות הקבועות ועל החומרים המסוננים (D-058), `stream: true` (D-035), `inference_geo: "us"` בכל בקשה (נאכף). | `dv-ai/src/request.rs` |
 | לא בשימוש היום | `thinking` (מותר ברשימה, לא נשלח). `tools`: רק `web_search_20250305` עם `allowed_domains`, למצב מחקר (D-014) שנבנה ב-`dv-ai` אבל **לא מחובר** לתוכנה. | `dv-ai/src/request.rs` |
-| דגמים | `claude-opus-5`, `claude-sonnet-5`, `claude-opus-4-8`. Fable ו-Mythos, שדורשים שמירה של 30 יום, לא ברשימה בכוונה. | `ALLOWED_MODELS` ב-`dv-egress` ו-`ANTHROPIC_MODELS` ב-`dv-ai` (בדיקה ב-`dv-core` מוודאת שהם זהים; `ALLOWED_MODELS` של `dv-ai` כולל את כל הספקים) |
+| דגמים | `claude-opus-5-5` (ברירת המחדל מאז D-236), `claude-opus-5`, `claude-sonnet-5`, `claude-opus-4-8`. Fable, Mythos ו-Opus 5.6, שדורשים שמירה של 30 יום, לא ברשימה בכוונה. | `ALLOWED_MODELS` ב-`dv-egress` ו-`ANTHROPIC_MODELS` ב-`dv-ai` (בדיקה ב-`dv-core` מוודאת שהם זהים; `ALLOWED_MODELS` של `dv-ai` כולל את כל הספקים) |
 | בלי | Files API, Message Batches, code execution, כלי שרת אחרים, תמונות, קבצים, `metadata.user_id`, מידע מהתיק בתוך סכמות JSON. | – |
 
 ## לפני השליחה (אור ועינת, כ-15 דקות)
@@ -71,7 +73,7 @@ The application runs only on the psychologist's own computer and helps her word 
 - Headers: `x-api-key`, `anthropic-version: 2023-06-01`, `content-type`. No beta headers.
 - Request fields used today: `model`, `max_tokens`, `system`, `messages`, `output_config` (`effort`, and structured outputs with a fixed schema in `format`), `stream: true`, and `inference_geo: "us"` on every request. Prompt caching (`cache_control: {"type": "ephemeral"}`) is used on the fixed instructions and on the de-identified case material, so it is reused across turns.
 - Allowed by the application but not used today: `thinking` (adaptive thinking), and one tool, the web search tool `web_search_20250305` with `allowed_domains` limited to professional sources, for a separate research mode that would send only general professional questions, never case content.
-- Models: `claude-opus-5`, `claude-sonnet-5`, `claude-opus-4-8`. We would also like to use `claude-opus-5-5` and `claude-sonnet-5-5` once they are confirmed as ZDR-eligible. Models that require 30-day retention are deliberately excluded.
+- Models: `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5`, `claude-opus-4-8`. We would also like to use `claude-sonnet-5-5` once it is confirmed as ZDR-eligible. Models that require 30-day retention are deliberately excluded.
 - Volume is low: a few dozen reports per year, roughly [estimate] requests per month.
 
 **Please confirm in writing**

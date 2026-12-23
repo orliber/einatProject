@@ -10,9 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::prompts::SORTING_RULES;
-use crate::request::{
-    base_body, data_block, set, set_schema, ModelConfig, Provider, SHORT_ANSWER_TOKENS,
-};
+use crate::request::{base_body, data_block, set, set_schema, ModelConfig, SHORT_ANSWER_TOKENS};
 use crate::response::{text_of, AiError};
 
 /// A section Claude may sort into. Key and description come from the report template, never
@@ -128,7 +126,8 @@ pub fn build_sort_request(model: &ModelConfig, input: &SortInput, nonce: &str) -
     // D-151: placing passages is mechanical, and thinking only delays the answer. Claude's
     // models think by default; the other companies' translation takes no thinking field
     // (their low effort is their least).
-    if Provider::of_model(&model.model) == Some(Provider::Anthropic) {
+    // A model that refuses the field (D-236) gets none: its low effort is its brake.
+    if crate::request::thinking_can_be_off(&model.model) {
         set(&mut body, "thinking", json!({ "type": "disabled" }));
     }
     let mut parts = vec!["סעיפי הדוח (מפתח: מה שייך לסעיף):".to_owned()];
@@ -340,6 +339,7 @@ pub fn parse_sort(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::request::Provider;
 
     fn input() -> SortInput {
         SortInput {
@@ -417,6 +417,25 @@ mod tests {
             };
             let body = build_sort_request(&other, &input(), "nonce");
             assert!(body.get("thinking").is_none(), "{model}");
+        }
+    }
+
+    /// D-236: Opus 5.5 answers 400 to `thinking: disabled`; the field goes only to a model
+    /// that takes it.
+    #[test]
+    fn thinking_is_turned_off_only_for_a_model_that_allows_it() {
+        for (model, off) in [
+            ("claude-sonnet-5", true),
+            ("claude-opus-5", true),
+            ("claude-opus-5-5", false),
+            ("gpt-5-mini", false),
+        ] {
+            let config = ModelConfig {
+                model: model.to_owned(),
+                effort: "low".to_owned(),
+            };
+            let body = build_sort_request(&config, &input(), "n");
+            assert_eq!(body.get("thinking").is_some(), off, "{model}");
         }
     }
 

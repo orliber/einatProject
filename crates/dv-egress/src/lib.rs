@@ -36,7 +36,12 @@ const MESSAGES_URL: &str = "https://api.anthropic.com/v1/messages";
 const API_VERSION: &str = "2023-06-01";
 
 /// Claude models. Must match `dv_ai::ANTHROPIC_MODELS` (checked by a test in dv-core).
-pub const ALLOWED_MODELS: &[&str] = &["claude-opus-5", "claude-sonnet-5", "claude-opus-4-8"];
+pub const ALLOWED_MODELS: &[&str] = &[
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5",
+    "claude-opus-4-8",
+];
 /// Top-level request fields that may be sent. Everything else is refused.
 const ALLOWED_FIELDS: &[&str] = &[
     "model",

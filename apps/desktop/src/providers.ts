@@ -21,7 +21,8 @@ const CLAUDE: ProviderInfo = {
   name: "Claude",
   company: "Anthropic",
   models: [
-    ["claude-opus-5", "Claude Opus 5 (מומלץ: הכי מדויק)"],
+    ["claude-opus-5-5", "Claude Opus 5.5 (מומלץ: החדש והמדויק ביותר)"],
+    ["claude-opus-5", "Claude Opus 5"],
     ["claude-sonnet-5", "Claude Sonnet 5 (מהיר יותר)"],
     ["claude-opus-4-8", "Claude Opus 4.8"],
   ],
