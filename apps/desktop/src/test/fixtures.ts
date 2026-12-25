@@ -10,7 +10,7 @@ export const status = (over: Partial<AppStatus> = {}): AppStatus => ({
   since_last: null,
   fips_active: false,
   demo_mode: true,
-  model: "claude-opus-5",
+  model: "claude-opus-5-5",
   provider: "anthropic",
   ai_name: "Claude",
   keys: [],

@@ -328,7 +328,7 @@ export class FakeCore {
   private sendStopped = false;
   /** The material deleted last, for "ביטול" (forgotten on lock, as in the core). */
   private removedInput: { caseId: string; input: CaseInput; at: number } | null = null;
-  private model = "claude-opus-5";
+  private model = "claude-opus-5-5";
   private get ai() {
     return providerOf(this.model).name;
   }

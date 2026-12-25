@@ -12,8 +12,13 @@ use crate::prompts::{
 };
 
 /// Models verified as available under Zero Data Retention (STANDARDS.md §4). Covered Models
-/// that require 30-day retention (Fable, Mythos) are deliberately absent.
-pub const ANTHROPIC_MODELS: &[&str] = &["claude-opus-5", "claude-sonnet-5", "claude-opus-4-8"];
+/// that require 30-day retention (Fable, Mythos, Opus 5.6) are deliberately absent (D-236).
+pub const ANTHROPIC_MODELS: &[&str] = &[
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5",
+    "claude-opus-4-8",
+];
 /// OpenAI (ChatGPT) and Google (Gemini) models the psychologist may choose instead (D-040).
 /// Must match the lists in `dv-egress` (checked by a test in dv-core).
 pub const OPENAI_MODELS: &[&str] = &["gpt-5-1", "gpt-5-mini"];
@@ -23,6 +28,7 @@ pub const MISTRAL_MODELS: &[&str] = &["mistral-large", "mistral-medium"];
 pub const LOCAL_MODELS: &[&str] = &["local-gemma", "local-qwen"];
 /// Every model that may be chosen, from all providers.
 pub const ALLOWED_MODELS: &[&str] = &[
+    "claude-opus-5-5",
     "claude-opus-5",
     "claude-sonnet-5",
     "claude-opus-4-8",
@@ -35,7 +41,14 @@ pub const ALLOWED_MODELS: &[&str] = &[
     "local-gemma",
     "local-qwen",
 ];
-pub const DEFAULT_MODEL: &str = "claude-opus-5";
+pub const DEFAULT_MODEL: &str = "claude-opus-5-5";
+
+/// Does this model take `thinking: {type: "disabled"}`? Opus 5.5 refuses it with a 400 at
+/// every effort (D-236); for it the low effort of the task is the only brake.
+#[must_use]
+pub fn thinking_can_be_off(model: &str) -> bool {
+    Provider::of_model(model) == Some(Provider::Anthropic) && model != "claude-opus-5-5"
+}
 
 /// The company whose AI answers (D-040). Claude stays the default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

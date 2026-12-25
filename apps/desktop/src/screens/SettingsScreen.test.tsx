@@ -167,7 +167,7 @@ describe("a row saves and says so", () => {
     const { user, calls, app } = await openSettings(undefined, "ai");
     const model = screen.getByLabelText("דגם");
     const options = within(model).getAllByRole("option") as HTMLOptionElement[];
-    const other = options.find((o) => o.value !== "claude-opus-5");
+    const other = options.find((o) => o.value !== "claude-opus-5-5");
     if (!other) throw new Error("the allowed list has a second model");
     await user.selectOptions(model, other.value);
     await waitFor(() => expect(app.notify).toHaveBeenCalledWith("הדגם עודכן."));
